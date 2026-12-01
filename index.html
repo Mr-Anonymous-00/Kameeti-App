@@ -598,6 +598,14 @@ function refreshApp(){
   const go = ()=> location.reload();
   (session && isDirty() ? pushNow() : Promise.resolve()).then(go, go);
 }
+let view = 'members';
+function setView(v){ view = v; renderList(); }
+
+/* ---------------- HELPERS ---------------- */
+function fmt(n){
+  n = Math.round((n + Number.EPSILON) * 100) / 100;
+  return n.toLocaleString('en-US', {maximumFractionDigits: n % 1 === 0 ? 0 : 2});
+}
 function memberBalance(m){
   let bal = 0;
   for(const t of m.transactions){
