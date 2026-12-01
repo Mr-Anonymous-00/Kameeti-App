@@ -355,4 +355,753 @@
     <div class="stat-card">
       <div class="stat-label" id="lblCollected">Collected This Week</div>
       <div class="stat-value num stat-green" id="statCollected">0</div>
-     
+      <div class="stat-sub">Collected</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" id="lblPending">Pending This Week</div>
+      <div class="stat-value num stat-red" id="statPending">0</div>
+      <div class="stat-sub" id="statPendingSub">Pending</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Collection</div>
+      <div class="stat-value num" id="statTotal">0</div>
+      <div class="stat-sub">All time</div>
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="ic">⌕</span>
+      <input type="text" id="searchInput" placeholder="Search Members…" oninput="renderList()">
+    </div>
+    <button class="btn btn-primary" onclick="openMemberModal()">+ Member</button>
+  </div>
+
+  <div class="tabs">
+    <button id="tabMembers" class="on" onclick="setView('members')">Members</button>
+    <button id="tabPayments" onclick="setView('payments')">Payments Record</button>
+  </div>
+
+  <!-- LIST -->
+  <div class="list" id="listWrap"></div>
+
+  <!-- BOTTOM BAR -->
+  <div class="bottombar">
+    <button class="btn btn-outline-green btn-block" onclick="openTxModal(null,'paid')">＋ Record Payment</button>
+    <button class="btn btn-outline-red btn-block" onclick="openTxModal(null,'due')">＋ Add Due</button>
+  </div>
+</div>
+
+<!-- SIDE MENU -->
+<div class="backdrop" id="backdrop" onclick="closeSide()"></div>
+<div class="side-panel" id="sidePanel">
+  <div class="side-head"><h2>Menu</h2><span class="sheet-close" onclick="closeSide()">✕</span></div>
+  <div class="side-body">
+    <div class="side-item" onclick="openApplyModal()"><span class="ic">＋</span> Apply Dues To All</div>
+    <div class="side-divider"></div>
+    <div class="side-label">Period</div>
+    <div class="seg" id="periodSeg">
+      <button data-p="weekly" onclick="setPeriod('weekly')">Weekly</button>
+      <button data-p="half" onclick="setPeriod('half')">15 Days</button>
+      <button data-p="monthly" onclick="setPeriod('monthly')">Monthly</button>
+    </div>
+    <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes on the home page.</div>
+    <div class="side-divider" id="logoutDiv" style="display:none"></div>
+    <div class="side-item" id="logoutItem" onclick="logout()" style="display:none"><span class="ic">⎋</span> Logout <span id="whoAmI" style="color:var(--text-faint);font-size:11px;margin-left:auto"></span></div>
+  </div>
+  <div class="side-divider"></div>
+  <div class="side-note"><h3><span class="ic">© </span>This App is Developed by Saqib Arain</h3></div>
+</div>
+
+<!-- MEMBER MODAL -->
+<div class="overlay" id="memberOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2 id="memberModalTitle">Add Member</h2><span class="sheet-close" onclick="closeOverlay('memberOverlay')">✕</span></div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>Name</label>
+        <input type="text" id="mName" placeholder="e.g. Saqib Arain">
+      </div>
+      <div class="field">
+        <label>Phone (Optional)</label>
+        <input type="tel" id="mPhone" placeholder="e.g. 0300 1234567">
+      </div>
+      <div class="field" id="openingDueField">
+        <label>Opening due (optional)</label>
+        <input type="number" id="mOpening" placeholder="0" inputmode="decimal">
+        <div class="helper">Starting Pending Amount For This Member, If Any.</div>
+      </div>
+      <div class="field">
+        <label>Note (optional)</label>
+        <input type="text" id="mNote" placeholder="Any Note About This Member">
+      </div>
+      <button class="btn btn-primary btn-block" id="memberSaveBtn" onclick="saveMember()">Save Details</button>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSACTION MODAL -->
+<div class="overlay" id="txOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2 id="txModalTitle">Add Entry</h2><span class="sheet-close" onclick="closeOverlay('txOverlay')">✕</span></div>
+    <div class="sheet-body">
+      <div class="field" id="txMemberField">
+        <label>Member</label>
+        <select id="txMember"></select>
+      </div>
+      <div class="type-toggle">
+        <button id="toggleDue" onclick="setTxType('due')">RECORD DUE</button>
+        <button id="togglePaid" onclick="setTxType('paid')">RECORD PAYMENT</button>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Amount</label>
+          <input type="number" id="txAmount" placeholder="0" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="txDate">
+        </div>
+      </div>
+      <div class="field">
+        <label>Note (Optional)</label>
+        <input type="text" id="txNote" placeholder="e.g. August installment">
+      </div>
+      <button class="btn btn-block" id="txSaveBtn" onclick="saveTx()">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- MEMBER DETAIL SHEET -->
+<div class="overlay" id="detailOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="detailName">Member</h2>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <span class="sheet-close" onclick="closeOverlay('detailOverlay')">✕</span>
+      </div>
+    </div>
+    <div class="detail-balance">
+      <div class="lbl">Balance</div>
+      <div class="val num" id="detailBalance">0</div>
+    </div>
+    <div class="detail-meta" id="detailMeta"></div>
+    <div class="detail-actions">
+      <button class="btn btn-outline-green" onclick="openTxModal(currentDetailId,'paid')">＋ Payment</button>
+      <button class="btn btn-outline-red" onclick="openTxModal(currentDetailId,'due')">＋ Due</button>
+    </div>
+    <div class="section-label" style="padding:12px 18px 0;">History</div>
+    <div class="tx-list" id="txListWrap"></div>
+  </div>
+</div>
+
+<!-- APPLY DUES MODAL -->
+<div class="overlay center" id="applyOverlay">
+  <div class="sheet">
+    <div class="sheet-head"><h2>Apply Dues To All</h2><span class="sheet-close" onclick="closeOverlay('applyOverlay')">✕</span></div>
+    <div class="sheet-body">
+      <div class="field-row">
+        <div class="field"><label>Amount (per member)</label><input type="number" id="apAmount" placeholder="0" inputmode="decimal"></div>
+        <div class="field"><label>Date</label><input type="date" id="apDate"></div>
+      </div>
+      <div class="field"><label>Note</label><input type="text" id="apNote" value="Weekly due"></div>
+      <div class="warn" id="apWarn">Dues were already applied this period.</div>
+      <button class="btn btn-primary btn-block" onclick="applyDues()">Apply To All Members</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="overlay center" id="confirmOverlay">
+  <div class="sheet">
+    <div class="sheet-body" style="padding-top:20px;">
+      <div style="font-size:14px;font-weight:600;margin-bottom:6px;" id="confirmTitle">Are you sure?</div>
+      <div style="font-size:12.5px;color:var(--text-dim);margin-bottom:18px;line-height:1.5;" id="confirmMsg"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-block" onclick="closeOverlay('confirmOverlay')">Cancel</button>
+        <button class="btn btn-danger btn-block" id="confirmActionBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- STORAGE ---------------- */
+let STORAGE_KEY = 'ledgerTerminalData_v1';
+let data = { members: [], meta:{version:1} };
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && Array.isArray(parsed.members)) data = parsed;
+    }
+  }catch(e){ console.error('load failed', e); }
+}
+function saveData(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+  catch(e){ showToast('Storage full or unavailable'); }
+  scheduleSync();
+}
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+let timeOffset = 0;
+function nowMs(){ return Date.now() + timeOffset; }
+function pkParts(ms){
+  const f = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const p = {}; f.formatToParts(new Date(ms)).forEach(x=> p[x.type]=x.value);
+  return { date: p.year+'-'+p.month+'-'+p.day, time: p.hour+':'+p.minute };
+}
+function todayISO(){ return pkParts(nowMs()).date; }
+function nowTime(){ return pkParts(nowMs()).time; }
+function fmtTime(t){
+  if(!t) return '';
+  const [h,m] = t.split(':').map(Number);
+  return ((h%12)||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM');
+}
+async function fetchMs(url, pick){
+  const c = new AbortController(); const tm = setTimeout(()=>c.abort(), 4000);
+  try{ const r = await fetch(url,{signal:c.signal,cache:'no-store'}); return pick(await r.json()); }
+  finally{ clearTimeout(tm); }
+}
+async function syncClock(){
+  try{ const ms = await fetchMs('https://worldtimeapi.org/api/timezone/Asia/Karachi', j=> j.unixtime*1000); if(ms){ timeOffset = ms - Date.now(); return; } }catch(e){}
+  try{ const ms = await fetchMs('https://timeapi.io/api/Time/current/zone?timeZone=Asia/Karachi', j=> Date.parse(j.dateTime.slice(0,19)+'Z') - 5*3600*1000); if(ms){ timeOffset = ms - Date.now(); } }catch(e){}
+}
+let period = 'weekly';
+try{ period = localStorage.getItem('kameetiPeriod') || 'weekly'; }catch(e){}
+const PERIOD_TXT = { weekly:'This Week', half:'This 15 Days', monthly:'This Month' };
+const PERIOD_NOTE = { weekly:'Weekly due', half:'15-day due', monthly:'Monthly due' };
+function periodRange(){
+  const [y,m,d] = todayISO().split('-').map(Number);
+  const iso = (Y,M,D)=> new Date(Date.UTC(Y,M-1,D)).toISOString().slice(0,10);
+  if(period==='monthly') return [iso(y,m,1), iso(y,m+1,0)];
+  if(period==='half') return d<=15 ? [iso(y,m,1), iso(y,m,15)] : [iso(y,m,16), iso(y,m+1,0)];
+  const dow = (new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;
+  return [iso(y,m,d-dow), iso(y,m,d-dow+6)];
+}
+function inPeriod(date){ const [s,e] = periodRange(); return date>=s && date<=e; }
+function setPeriod(p){
+  period = p;
+  try{ localStorage.setItem('kameetiPeriod', p); }catch(e){}
+  markPeriod(); renderAll(); closeSide();
+  showToast('Period: ' + ({weekly:'Weekly',half:'15 Days',monthly:'Monthly'}[p]));
+}
+function markPeriod(){ document.querySelectorAll('#periodSeg button').forEach(b=> b.classList.toggle('on', b.dataset.p===period)); }
+function refreshApp(){
+  const go = ()=> location.reload();
+  (session && isDirty() ? pushNow() : Promise.resolve()).then(go, go);
+}
+function memberBalance(m){
+  let bal = 0;
+  for(const t of m.transactions){
+    if(t.type === 'due') bal += t.amount;
+    else bal -= t.amount;
+  }
+  return bal;
+}
+function memberLastDate(m){
+  if(!m.transactions.length) return null;
+  return m.transactions.reduce((a,b)=> a.date > b.date ? a : b).date;
+}
+function initials(name){
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0]||'') + (parts[1]?.[0]||'')).toUpperCase();
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._h);
+  showToast._h = setTimeout(()=> t.classList.remove('show'), 2200);
+}
+
+/* ---------------- RENDER: HEADER / TICKER / STATS ---------------- */
+
+function renderTicker(){
+  const box = document.getElementById('ticker');
+  const track = document.getElementById('tickerTrack');
+  if(!data.members.length){ track.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
+  const items = data.members.map(m=>{
+    const bal = memberBalance(m);
+    const n = escapeHtml(m.name).toUpperCase();
+    if(bal > 0) return `<span class="tick-item"><b>${n}</b> <span class="tick-red">▼ ${fmt(bal)}</span></span>`;
+    if(bal < 0) return `<span class="tick-item"><b>${n}</b> <span class="tick-green">▲ CREDIT ${fmt(-bal)}</span></span>`;
+    return `<span class="tick-item"><b>${n}</b> <span class="tick-green">✓ SETTLED</span></span>`;
+  });
+  track.innerHTML = items.join('') + items.join('');
+}
+
+function renderStats(){
+  let pCollected = 0, total = 0, pPending = 0, outstanding = 0;
+  data.members.forEach(m=>{
+    let pDue = 0;
+    m.transactions.forEach(t=>{
+      if(t.type==='paid'){ total += t.amount; if(inPeriod(t.date)) pCollected += t.amount; }
+      else if(inPeriod(t.date)) pDue += t.amount;
+    });
+    const bal = memberBalance(m);
+    if(bal > 0){ outstanding += bal; pPending += Math.min(bal, pDue); }
+  });
+  document.getElementById('lblCollected').textContent = 'Collected ' + PERIOD_TXT[period];
+  document.getElementById('lblPending').textContent = 'Pending ' + PERIOD_TXT[period];
+  document.getElementById('statCollected').textContent = fmt(pCollected);
+  document.getElementById('statPending').textContent = fmt(pPending);
+  document.getElementById('statPendingSub').textContent = 'Total due ' + fmt(outstanding);
+  document.getElementById('statTotal').textContent = fmt(total);
+}
+
+/* ---------------- RENDER: LIST ---------------- */
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderList(){
+  const wrap = document.getElementById('listWrap');
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  document.getElementById('tabMembers').classList.toggle('on', view==='members');
+  document.getElementById('tabPayments').classList.toggle('on', view==='payments');
+
+  if(!data.members.length){
+    wrap.innerHTML = `<div class="empty-state"><div class="glyph">+</div><p>No members yet.<br>Add your first member.</p></div>`;
+    return;
+  }
+
+  if(view==='payments'){
+    const rows = [];
+    data.members.forEach(m=> m.transactions.forEach(t=>{
+      if(t.type==='paid' && (!q || m.name.toLowerCase().includes(q))) rows.push({m,t});
+    }));
+    rows.sort((a,b)=> (b.t.date+String(b.t.createdAt)).localeCompare(a.t.date+String(a.t.createdAt)));
+    if(!rows.length){
+      wrap.innerHTML = `<div class="empty-state"><div class="glyph">⌕</div><p>No payments found</p></div>`;
+      return;
+    }
+    wrap.innerHTML = `<div class="section-label"><span>Payments</span><span>${rows.length}</span></div>` + rows.map(({m,t})=>`
+      <div class="member-row is-green" onclick="openDetail('${m.id}')">
+        <div class="avatar">${initials(m.name) || '?'}</div>
+        <div class="m-info">
+          <div class="m-name">${escapeHtml(m.name)}</div>
+          <div class="m-sub">${formatDateShort(t.date)}${t.time ? ' · ' + fmtTime(t.time) : ''}${t.note ? ' · ' + escapeHtml(t.note) : ''}</div>
+        </div>
+        <div class="m-right"><div class="m-amount green num">+${fmt(t.amount)}</div><div class="m-tag">PAID</div></div>
+      </div>`).join('');
+    return;
+  }
+
+  let members = [...data.members];
+  if(q) members = members.filter(m => m.name.toLowerCase().includes(q));
+  if(!members.length){
+    wrap.innerHTML = `<div class="empty-state"><div class="glyph">⌕</div><p>No member found for "${escapeHtml(q)}"</p></div>`;
+    return;
+  }
+  members.sort((a,b)=> memberBalance(b) - memberBalance(a));
+  wrap.innerHTML = `<div class="section-label"><span>Members</span><span>${members.length}</span></div>` + members.map(m=>{
+    const bal = memberBalance(m);
+    const last = memberLastDate(m);
+    const cls = bal > 0 ? 'is-red' : 'is-green';
+    const amtCls = bal > 0 ? 'red' : 'green';
+    const amtText = bal > 0 ? fmt(bal) : (bal < 0 ? `+${fmt(-bal)}` : fmt(0));
+    const tag = bal > 0 ? 'PENDING' : (bal < 0 ? 'CREDIT' : 'SETTLED');
+    return `
+      <div class="member-row ${cls}" data-id="${m.id}" onclick="openDetail('${m.id}')">
+        <div class="avatar">${initials(m.name) || '?'}</div>
+        <div class="m-info">
+          <div class="m-name">${escapeHtml(m.name)}</div>
+          <div class="m-sub">${last ? 'Last entry ' + formatDateShort(last) : 'No entries yet'}</div>
+        </div>
+        <div class="m-right">
+          <div class="m-amount ${amtCls} num">${amtText}</div>
+          <div class="m-tag">${tag}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function formatDateShort(iso){
+  const d = new Date(iso+'T00:00:00');
+  if(isNaN(d)) return iso;
+  return d.toLocaleDateString('en-US',{day:'numeric',month:'short'});
+}
+
+function renderAll(){
+  renderTicker();
+  renderStats();
+  renderList();
+}
+
+/* ---------------- MODAL PLUMBING ---------------- */
+function openOverlay(id){ document.getElementById(id).classList.add('show'); }
+function closeOverlay(id){ document.getElementById(id).classList.remove('show'); }
+
+/* ---------------- MEMBER CRUD ---------------- */
+
+function openMemberModal(){
+  document.getElementById('memberModalTitle').textContent = 'Add member';
+  ['mName','mPhone','mNote','mOpening'].forEach(id=> document.getElementById(id).value = '');
+  openOverlay('memberOverlay');
+  setTimeout(()=> document.getElementById('mName').focus(), 150);
+}
+
+function saveMember(){
+  const name = document.getElementById('mName').value.trim();
+  if(!name){ showToast('Please enter a name'); return; }
+  const phone = document.getElementById('mPhone').value.trim();
+  const note = document.getElementById('mNote').value.trim();
+  const opening = parseFloat(document.getElementById('mOpening').value) || 0;
+  const m = { id: uid(), name, phone, note, createdAt: todayISO(), transactions: [] };
+  if(opening > 0){
+    m.transactions.push({ id: uid(), type:'due', amount: opening, date: todayISO(), note:'Opening due', time: nowTime(), createdAt: nowMs() });
+  }
+  data.members.push(m);
+  showToast('Member added');
+  saveData();
+  closeOverlay('memberOverlay');
+  renderAll();
+}
+
+
+
+/* ---------------- TRANSACTIONS ---------------- */
+let txType = 'due';
+let txFixedMemberId = null;
+
+function openTxModal(memberId, type){
+  txFixedMemberId = memberId || null;
+  txType = type || 'due';
+  const sel = document.getElementById('txMember');
+  if(!data.members.length){
+    showToast('Add a member first');
+    return;
+  }
+  if(txFixedMemberId){
+    document.getElementById('txMemberField').style.display = 'none';
+  } else {
+    document.getElementById('txMemberField').style.display = 'block';
+    sel.innerHTML = data.members.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+  }
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txDate').value = todayISO();
+  document.getElementById('txNote').value = '';
+  setTxType(txType);
+  openOverlay('txOverlay');
+  setTimeout(()=> document.getElementById('txAmount').focus(), 150);
+}
+
+function setTxType(type){
+  txType = type;
+  const dueBtn = document.getElementById('toggleDue');
+  const paidBtn = document.getElementById('togglePaid');
+  dueBtn.classList.toggle('active-due', type==='due');
+  paidBtn.classList.toggle('active-paid', type==='paid');
+  const saveBtn = document.getElementById('txSaveBtn');
+  document.getElementById('txModalTitle').textContent = type==='due' ? 'Add due' : 'Record payment';
+  saveBtn.textContent = type==='due' ? 'Save due entry' : 'Save payment';
+  saveBtn.style.background = type==='due' ? 'var(--red)' : 'var(--green)';
+  saveBtn.style.color = type==='due' ? 'var(--on-red)' : 'var(--on-green)';
+}
+
+function saveTx(){
+  const amount = parseFloat(document.getElementById('txAmount').value);
+  if(!amount || amount <= 0){ showToast('Enter a valid amount'); return; }
+  const date = document.getElementById('txDate').value || todayISO();
+  const note = document.getElementById('txNote').value.trim();
+  const memberId = txFixedMemberId || document.getElementById('txMember').value;
+  const m = data.members.find(x=>x.id===memberId);
+  if(!m){ showToast('Member not found'); return; }
+
+  m.transactions.push({ id: uid(), type: txType, amount, date, note, time: nowTime(), createdAt: nowMs() });
+  saveData();
+  closeOverlay('txOverlay');
+  renderAll();
+  flashRow(memberId);
+  if(document.getElementById('detailOverlay').classList.contains('show') && currentDetailId===memberId){
+    renderDetail(memberId);
+  }
+  showToast(txType==='due' ? 'Due added' : 'Payment recorded');
+}
+
+function flashRow(memberId){
+  setTimeout(()=>{
+    const row = document.querySelector(`.member-row[data-id="${memberId}"]`);
+    if(row){ row.classList.add('flash'); setTimeout(()=>row.classList.remove('flash'), 900); }
+  }, 50);
+}
+
+function openApplyModal(){
+  closeSide();
+  if(!data.members.length){ showToast('Add members first'); return; }
+  let last = '';
+  try{ last = localStorage.getItem('kameetiLastDue') || ''; }catch(e){}
+  document.getElementById('apAmount').value = last;
+  document.getElementById('apDate').value = todayISO();
+  document.getElementById('apNote').value = PERIOD_NOTE[period];
+  const done = data.members.some(m=> m.transactions.some(t=> t.weekly && inPeriod(t.date)));
+  document.getElementById('apWarn').style.display = done ? 'block' : 'none';
+  openOverlay('applyOverlay');
+  setTimeout(()=> document.getElementById('apAmount').focus(), 150);
+}
+
+function applyDues(){
+  const amount = parseFloat(document.getElementById('apAmount').value);
+  if(!amount || amount <= 0){ showToast('Enter a valid amount'); return; }
+  const date = document.getElementById('apDate').value || todayISO();
+  const note = document.getElementById('apNote').value.trim() || PERIOD_NOTE[period];
+  data.members.forEach(m=>{
+    m.transactions.push({ id: uid(), type:'due', amount, date, note, weekly:true, time: nowTime(), createdAt: nowMs() });
+  });
+  try{ localStorage.setItem('kameetiLastDue', String(amount)); }catch(e){}
+  saveData();
+  closeOverlay('applyOverlay');
+  renderAll();
+  showToast(`${fmt(amount)} due added to ${data.members.length} member(s)`);
+}
+
+/* ---------------- DETAIL SHEET ---------------- */
+let currentDetailId = null;
+
+function openDetail(memberId){
+  currentDetailId = memberId;
+  renderDetail(memberId);
+  openOverlay('detailOverlay');
+}
+
+function renderDetail(memberId){
+  const m = data.members.find(x=>x.id===memberId);
+  if(!m) return;
+  const bal = memberBalance(m);
+  document.getElementById('detailName').textContent = m.name;
+  const balEl = document.getElementById('detailBalance');
+  balEl.textContent = bal > 0 ? fmt(bal) : (bal < 0 ? '+' + fmt(-bal) : fmt(0));
+  balEl.style.color = bal > 0 ? 'var(--red)' : 'var(--green)';
+  document.getElementById('detailBalance').previousElementSibling ? null : null;
+  document.querySelector('#detailOverlay .lbl').textContent = bal > 0 ? 'PENDING' : (bal < 0 ? 'CREDIT BALANCE' : 'SETTLED');
+
+  const metaParts = [];
+  if(m.phone) metaParts.push(escapeHtml(m.phone));
+  metaParts.push('Added ' + formatDateShort(m.createdAt));
+  document.getElementById('detailMeta').innerHTML = metaParts.map(p=>`<span>${p}</span>`).join('<span>·</span>');
+
+  const list = document.getElementById('txListWrap');
+  if(!m.transactions.length){
+    list.innerHTML = '<div class="tx-empty">No entries yet for this member.</div>';
+    return;
+  }
+  const sorted = [...m.transactions].sort((a,b)=> (b.date+b.createdAt).localeCompare(a.date+a.createdAt));
+  list.innerHTML = sorted.map(t=>{
+    const isDue = t.type==='due';
+    return `
+      <div class="tx-item">
+        <div class="tx-dot ${isDue?'red':'green'}"></div>
+        <div class="tx-info">
+          <div class="tx-date">${formatDateShort(t.date)}${t.time ? ' · ' + fmtTime(t.time) : ''}</div>
+          <div class="tx-note">${escapeHtml(t.note || (isDue ? 'Due added' : 'Payment received'))}</div>
+        </div>
+        <div class="tx-amt ${isDue?'red':'green'} num">${isDue?'−':'+'}${fmt(t.amount)}</div>
+      </div>`;
+  }).join('');
+}
+
+
+
+
+/* ---------------- SIDE MENU ---------------- */
+function openSide(){
+  document.getElementById('sidePanel').classList.add('open');
+  document.getElementById('backdrop').classList.add('show');
+}
+function closeSide(){
+  document.getElementById('sidePanel').classList.remove('open');
+  document.getElementById('backdrop').classList.remove('show');
+}
+
+/* ---------------- THEME ---------------- */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  const b = document.getElementById('themeBtn'); if(b) b.textContent = t==='dark' ? '☀' : '☾';
+}
+function toggleTheme(){
+  const t = document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark';
+  applyTheme(t);
+  try{ localStorage.setItem('kameetiTheme', t); }catch(e){}
+}
+
+/* ---------------- ACCOUNTS + SYNC (Google Sheets via Apps Script) ---------------- */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwk2FubKezRV0RLvGNuefTXecLaXMzLBurjQ5kBdGt533-MRZXT9w5qPz0lxvbE6uAb/exec';          // Paste your Apps Script Web App URL here (empty = no login, this device only)
+const OWNER_WHATSAPP = '923103778582';   // optional: owner number with country code, no + (e.g. 923001234567)
+let session = null, adminCode = '', dirtyKey = 'kameetiDirty_local', syncTimer = null;
+
+function readSession(){ try{ return JSON.parse(localStorage.getItem('kameetiSession')||'null'); }catch(e){ return null; } }
+function writeSession(s){ try{ s ? localStorage.setItem('kameetiSession', JSON.stringify(s)) : localStorage.removeItem('kameetiSession'); }catch(e){} }
+function isDirty(){ try{ return localStorage.getItem(dirtyKey)==='1'; }catch(e){ return false; } }
+function setDirty(v){ try{ v ? localStorage.setItem(dirtyKey,'1') : localStorage.removeItem(dirtyKey); }catch(e){} }
+const $v = id => document.getElementById(id).value.trim();
+
+async function api(body){
+  const payload = Object.assign({}, body);
+  if(session){ payload.user = session.user; payload.token = session.token; }
+  const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) });
+  return r.json();
+}
+
+function scheduleSync(){
+  if(!API_URL || !session) return;
+  setDirty(true);
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushNow, 1500);
+}
+async function pushNow(){
+  if(!API_URL || !session) return;
+  try{
+    const r = await api({ a:'save', json: JSON.stringify(data) });
+    if(r.ok) setDirty(false);
+    else if(r.auth === false){ logoutLocal(); showAuth('login', r.msg || 'Session ended. Please log in again.'); }
+    else showToast(r.msg || 'Sync failed');
+  }catch(e){ /* offline: dirty rahega, agli dafa sync hoga */ }
+}
+
+function showAuth(view, msg){
+  document.body.classList.add('noauth');
+  ['Login','Signup','Pending','Admin'].forEach(n=> document.getElementById('view'+n).style.display = (n.toLowerCase()===view ? 'block' : 'none'));
+  document.getElementById('authMsg').textContent = msg || '';
+}
+function authMsg(t){ document.getElementById('authMsg').textContent = t || ''; }
+function showPending(code){
+  document.getElementById('pCode').textContent = code || '';
+  const wa = document.getElementById('pWa');
+  if(OWNER_WHATSAPP){ wa.href = 'https://wa.me/' + OWNER_WHATSAPP + '?text=' + encodeURIComponent('Kameeti App approval code: ' + code); wa.style.display = 'flex'; }
+  showAuth('pending');
+}
+function copyCode(){
+  const c = document.getElementById('pCode').textContent;
+  try{ navigator.clipboard.writeText(c); showToast('Code copied'); }catch(e){ showToast(c); }
+}
+function busy(id, on, txt){ const b = document.getElementById(id); b.disabled = on; if(txt) b.dataset.t = b.dataset.t || b.textContent; b.textContent = on ? 'Please wait…' : (b.dataset.t || b.textContent); }
+
+async function doLogin(){
+  const user = $v('lUser').toLowerCase(), pass = document.getElementById('lPass').value;
+  if(!user || !pass){ authMsg('Enter username and password'); return; }
+  busy('lBtn', true, true); authMsg('');
+  try{
+    const r = await api({ a:'login', user, pass });
+    if(r.ok){ session = { user:r.user, token:r.token, profile:r.profile||{} }; writeSession(session); document.getElementById('lPass').value=''; await enterApp(); }
+    else if(r.status === 'pending'){ showPending(r.code); }
+    else authMsg(r.msg || 'Login failed');
+  }catch(e){ authMsg('Network or server error. Try again.'); }
+  busy('lBtn', false);
+}
+async function doSignup(){
+  const body = { a:'signup', user:$v('sUser').toLowerCase(), pass:document.getElementById('sPass').value, name:$v('sName'), kameeti:$v('sKam'), phone:$v('sPhone') };
+  if(!body.user || !body.pass || !body.name || !body.kameeti){ authMsg('All fields except phone are required'); return; }
+  busy('sBtn', true, true); authMsg('');
+  try{
+    const r = await api(body);
+    if(r.ok) showPending(r.code); else authMsg(r.msg || 'Request failed');
+  }catch(e){ authMsg('Network or server error. Try again.'); }
+  busy('sBtn', false);
+}
+
+function showApp(){
+  document.body.classList.remove('noauth');
+  const pr = (session && session.profile) || {};
+  document.getElementById('kName').textContent = pr.kameeti || '';
+  const on = !!session;
+  document.getElementById('logoutItem').style.display = on ? 'flex' : 'none';
+  document.getElementById('logoutDiv').style.display = on ? 'block' : 'none';
+  document.getElementById('whoAmI').textContent = on ? '@' + session.user : '';
+}
+function logoutLocal(){
+  writeSession(null); session = null; clearTimeout(syncTimer);
+  data = { members: [], meta:{version:1} };
+}
+async function logout(){
+  closeSide();
+  await pushNow();
+  logoutLocal();
+  showAuth('login');
+}
+
+async function enterApp(){
+  STORAGE_KEY = 'kameetiData_' + session.user; dirtyKey = 'kameetiDirty_' + session.user;
+  data = { members: [], meta:{version:1} };
+  loadData(); showApp(); renderAll();
+  try{
+    const r = await api({ a:'load' });
+    if(!r.ok){
+      if(r.auth === false){ logoutLocal(); showAuth('login', r.msg || 'Please log in again'); }
+      else showToast(r.msg || 'Could not load data');
+      return;
+    }
+    if(isDirty()){ pushNow(); return; }
+    if(r.data){
+      const p = JSON.parse(r.data);
+      if(p && Array.isArray(p.members)){ data = p; try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){} renderAll(); }
+    } else {
+      if(!data.members.length){
+        try{
+          const lg = JSON.parse(localStorage.getItem('ledgerTerminalData_v1') || 'null');
+          if(lg && Array.isArray(lg.members) && lg.members.length){ data = lg; localStorage.removeItem('ledgerTerminalData_v1'); }
+        }catch(e){}
+      }
+      saveData(); renderAll();
+    }
+  }catch(e){ showToast('Offline. Showing data saved on this device.'); }
+}
+
+/* ---------------- ADMIN (owner only) ---------------- */
+async function adminCall(body){
+  const r = await api(Object.assign({ code: adminCode }, body));
+  if(!r.ok){ authMsg(r.msg || 'Admin error'); return false; }
+  authMsg(''); renderAdmin(r.users || []); return true;
+}
+async function adminOpen(){
+  adminCode = document.getElementById('aCode').value.trim();
+  if(adminCode.length !== 12){ authMsg('Admin code must be 12 characters'); return; }
+  busy('aBtn', true, true);
+  try{ await adminCall({ a:'adminList' }); }catch(e){ authMsg('Network or server error'); }
+  busy('aBtn', false);
+}
+async function adminSet(user, status){
+  try{ await adminCall({ a:'adminSet', username:user, status }); }catch(e){ authMsg('Network or server error'); }
+}
+function renderAdmin(users){
+  const el = document.getElementById('aList');
+  if(!users.length){ el.innerHTML = '<div class="empty-state" style="padding:20px"><p>No users yet.</p></div>'; return; }
+  const order = { pending:0, approved:1, rejected:2, blocked:3 };
+  users.sort((a,b)=> ((order[a.status]??9)-(order[b.status]??9)) || String(b.created).localeCompare(String(a.created)));
+  el.innerHTML = users.map(u=>{
+    const ok = `<button class="btn btn-primary" onclick="adminSet('${u.username}','approved')">Approve</button>`;
+    const btns = u.status==='pending' ? ok + `<button class="btn btn-outline-red" onclick="adminSet('${u.username}','rejected')">Reject</button>`
+               : u.status==='approved' ? `<button class="btn btn-outline-red" onclick="adminSet('${u.username}','blocked')">Block</button>` : ok;
+    return `<div class="a-row"><div class="a-top"><b>${escapeHtml(u.name)}</b><span class="chip ${escapeHtml(u.status)}">${escapeHtml(u.status)}</span></div>
+      <div class="a-sub">${escapeHtml(u.kameeti)} · @${escapeHtml(u.username)} · ${escapeHtml(u.phone||'-')}</div>
+      <div class="a-code num">${escapeHtml(u.code)}</div><div class="a-btns">${btns}</div></div>`;
+  }).join('');
+}
+
+/* ---------------- INIT ---------------- */
+document.getElementById('confirmActionBtn').textContent = 'Confirm';
+markPeriod();
+applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+syncClock().then(()=>{ if(!document.body.classList.contains('noauth')) renderAll(); });
+if(!API_URL){
+  loadData(); showApp(); renderAll();            // local mode: no login
+} else {
+  session = readSession();
+  if(session) enterApp(); else showAuth('login');
+}
+window.addEventListener('pagehide', ()=>{
+  if(API_URL && session && isDirty()){
+    try{ navigator.sendBeacon(API_URL, new Blob([JSON.stringify({a:'save',user:session.user,token:session.token,json:JSON.stringify(data)})],{type:'text/plain;charset=utf-8'})); }catch(e){}
+  }
+});
+</script>
+</body>
+</html>
