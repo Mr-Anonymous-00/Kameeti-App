@@ -102,6 +102,7 @@
   .rcard.current{border-left-color:var(--green);}
   .rcard.opened{border-left-color:var(--green);}
   .r-top{display:flex;justify-content:space-between;align-items:center;font-size:14px;}
+  .r-no{font-size:22px;line-height:1;}
   .r-sub{font-size:11.5px;color:var(--text-faint);margin-top:2px;}
   .r-nums{display:flex;gap:24px;margin:10px 0;}
   .r-nums small{display:block;font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.6px;}
@@ -424,6 +425,9 @@
     <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes and the Rounds tab.</div>
     <div class="side-label" style="margin-top:14px">Kameeti start date</div>
     <div class="seg"><input type="date" id="startInput" style="flex:2;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);min-width:0"><button onclick="saveStart()">Save</button></div>
+    <div class="side-divider"></div>
+    <div class="side-item" id="profileItem" onclick="openProfile()" style="display:none"><span class="ic">☺</span> Profile</div>
+    <div class="side-item" style="color:var(--red)" onclick="openClear()"><span class="ic">✕</span> Clear all records</div>
     <div class="side-divider" id="logoutDiv" style="display:none"></div>
     <div class="side-item" id="logoutItem" onclick="logout()" style="display:none"><span class="ic">⎋</span> Logout <span id="whoAmI" style="color:var(--text-faint);font-size:11px;margin-left:auto"></span></div>
   </div>
@@ -532,6 +536,32 @@
   </div>
 </div>
 
+<!-- CLEAR ALL MODAL -->
+<div class="overlay center" id="clearOverlay">
+  <div class="sheet">
+    <div class="sheet-head"><h2>Clear all records</h2><span class="sheet-close" onclick="closeOverlay('clearOverlay')">✕</span></div>
+    <div class="sheet-body">
+      <div class="helper" style="margin-bottom:12px">This deletes all members, payments and rounds. It cannot be undone.</div>
+      <div class="field" id="clPassField"><label>Your password</label><input type="password" id="clPass" autocomplete="current-password" onkeydown="if(event.key==='Enter')doClear()"></div>
+      <button class="btn btn-danger btn-block" id="clBtn" onclick="doClear()">Clear everything</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div class="overlay center" id="profileOverlay">
+  <div class="sheet">
+    <div class="sheet-head"><h2>Profile</h2><span class="sheet-close" onclick="closeOverlay('profileOverlay')">✕</span></div>
+    <div class="sheet-body">
+      <div class="helper" id="pfInfo" style="margin-bottom:14px;line-height:1.7"></div>
+      <div class="field"><label>Current password</label><input type="password" id="pfOld" autocomplete="current-password"></div>
+      <div class="field"><label>New password (min 6)</label><input type="password" id="pfNew" autocomplete="new-password"></div>
+      <div class="field"><label>Confirm new password</label><input type="password" id="pfNew2" autocomplete="new-password"></div>
+      <button class="btn btn-primary btn-block" id="pfBtn" onclick="doChangePass()">Update password</button>
+    </div>
+  </div>
+</div>
+
 <!-- OPEN KAMEETI MODAL -->
 <div class="overlay center" id="roundOverlay">
   <div class="sheet">
@@ -621,12 +651,41 @@ const PERIOD_TXT = { weekly:'This Week', half:'This 15 Days', monthly:'This Mont
 const PERIOD_NOTE = { weekly:'Weekly due', half:'15-day due', monthly:'Monthly due' };
 function isoOf(Y,M,D){ return new Date(Date.UTC(Y,M-1,D)).toISOString().slice(0,10); }
 function addDaysISO(iso,n){ const [y,m,d] = iso.split('-').map(Number); return isoOf(y,m,d+n); }
-function rangeOf(date){
+function calendarRange(date){
   const [y,m,d] = date.split('-').map(Number);
   if(period==='monthly') return [isoOf(y,m,1), isoOf(y,m+1,0)];
   if(period==='half') return d<=15 ? [isoOf(y,m,1), isoOf(y,m,15)] : [isoOf(y,m,16), isoOf(y,m+1,0)];
   const dow = (new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;
   return [isoOf(y,m,d-dow), isoOf(y,m,d-dow+6)];
+}
+function daysBetween(a,b){
+  const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+  return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2]) - Date.UTC(pa[0],pa[1]-1,pa[2])) / 86400000);
+}
+function monthAnchor(start,k){
+  const [y,m,d] = start.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m+k, 0)).getUTCDate();
+  return isoOf(y, m+k, Math.min(d,last));
+}
+function windowK(k){
+  const st = startDate();
+  if(period==='monthly') return [monthAnchor(st,k), addDaysISO(monthAnchor(st,k+1),-1)];
+  const L = period==='half' ? 15 : 7;
+  const a = addDaysISO(st, L*k);
+  return [a, addDaysISO(a, L-1)];
+}
+function rangeOf(date){
+  const st = startDate();
+  if(!st) return calendarRange(date);
+  let k;
+  if(period==='monthly'){
+    const [y1,m1] = st.split('-').map(Number), [y2,m2] = date.split('-').map(Number);
+    const md = (y2-y1)*12 + (m2-m1);
+    k = date < monthAnchor(st,md) ? md-1 : md;
+  } else {
+    k = Math.floor(daysBetween(st,date) / (period==='half' ? 15 : 7));
+  }
+  return windowK(k);
 }
 function periodRange(){ return rangeOf(todayISO()); }
 function inPeriod(date){ const [s,e] = periodRange(); return date>=s && date<=e; }
@@ -719,26 +778,25 @@ function escapeHtml(s){
 /* ---------------- ROUNDS (kameeti opening) ---------------- */
 function rounds(){ if(!Array.isArray(data.rounds)) data.rounds = []; return data.rounds; }
 function roundOf(memberId){ return rounds().find(r=> r.winner===memberId); }
-function startDate(){
-  if(!data.meta) data.meta = { version:1 };
-  if(!data.meta.start){
-    let min = '';
-    data.members.forEach(m=> m.transactions.forEach(t=>{ if(!min || t.date < min) min = t.date; }));
-    data.meta.start = min || todayISO();
-    saveData();
-  }
-  return data.meta.start;
-}
+function startDate(){ return (data.meta && data.meta.start) || ''; }
 function fillStart(){ const el = document.getElementById('startInput'); if(el) el.value = startDate(); }
 function saveStart(){
   const v = document.getElementById('startInput').value;
   if(!v){ showToast('Pick a start date'); return; }
+  if(!data.meta) data.meta = { version:1 };
   data.meta.start = v; saveData(); renderAll(); closeSide();
   showToast('Start date saved');
 }
+function startFromRounds(){
+  const v = document.getElementById('rsInput').value;
+  if(!v){ showToast('Pick a start date'); return; }
+  if(!data.meta) data.meta = { version:1 };
+  data.meta.start = v; saveData(); renderAll();
+}
 function windowsList(n){
-  const out = []; let w = rangeOf(startDate());
-  for(let i=0;i<n;i++){ out.push(w); w = rangeOf(addDaysISO(w[1],1)); }
+  const out = [];
+  if(!startDate()) return out;
+  for(let i=0;i<n;i++) out.push(windowK(i));
   return out;
 }
 function roundTotals(s,e){
@@ -749,6 +807,12 @@ function roundTotals(s,e){
   return { col, due, pend: Math.max(0, due-col) };
 }
 function renderRounds(wrap){
+  if(!startDate()){
+    wrap.innerHTML = `<div class="rcard"><div class="r-top"><b>Select start date</b></div>
+      <div class="r-sub">Rounds begin from this date.</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><input type="date" id="rsInput" style="flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text)"><button class="btn btn-primary" onclick="startFromRounds()">Start</button></div></div>`;
+    return;
+  }
   const n = data.members.length, wins = windowsList(n), today = todayISO(), opened = rounds();
   let html = `<div class="section-label"><span>Rounds</span><span>${opened.length} of ${n} opened</span></div>`;
   for(let i=1;i<=n;i++){
@@ -762,7 +826,7 @@ function renderRounds(wrap){
     else if(st==='upcoming') foot = '<div class="r-wait">Not started yet</div>';
     else foot = `<button class="btn btn-primary" onclick="openRoundModal(${i})">Open kameeti</button>`;
     html += `<div class="rcard ${r ? 'opened' : st}">
-      <div class="r-top"><b>Round ${i}</b><span class="chip ${r ? 'opened' : (st==='current' ? 'current' : '')}" style="margin:0">${r ? 'opened' : st}</span></div>
+      <div class="r-top"><b class="r-no">${i}</b><span class="chip ${r ? 'opened' : (st==='current' ? 'current' : '')}" style="margin:0">${r ? 'opened' : st}</span></div>
       <div class="r-sub">${formatDateShort(s)} – ${formatDateShort(e)}</div>
       <div class="r-nums"><div><small>Collected</small><b class="num" style="color:var(--green)">${fmt(t.col)}</b></div><div><small>Pending</small><b class="num" style="color:var(--red)">${fmt(t.pend)}</b></div></div>
       ${foot}</div>`;
@@ -775,7 +839,7 @@ function openRoundModal(no){
   const [s,e] = windowsList(data.members.length)[no-1];
   const t = roundTotals(s,e);
   document.getElementById('rdNo').value = no;
-  document.getElementById('rdTitle').textContent = 'Open kameeti · Round ' + no;
+  document.getElementById('rdTitle').textContent = 'Open kameeti · ' + no;
   document.getElementById('rdInfo').textContent = formatDateShort(s) + ' – ' + formatDateShort(e) + ' · Collected ' + fmt(t.col);
   document.getElementById('rdMember').innerHTML = eligible.map(m=> `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
   openOverlay('roundOverlay');
@@ -788,7 +852,7 @@ function saveRound(){
   const [s,e] = windowsList(data.members.length)[no-1];
   rounds().push({ id: uid(), no, s, e, winner, date: todayISO(), time: nowTime(), pot: roundTotals(s,e).col, createdAt: nowMs() });
   saveData(); closeOverlay('roundOverlay'); renderAll();
-  showToast('Round ' + no + ' opened');
+  showToast('Kameeti opened (' + no + ')');
 }
 
 function renderList(){
@@ -845,7 +909,7 @@ function renderList(){
       <div class="member-row ${cls}" data-id="${m.id}" onclick="openDetail('${m.id}')">
         <div class="avatar">${initials(m.name) || '?'}</div>
         <div class="m-info">
-          <div class="m-name">${escapeHtml(m.name)}${roundOf(m.id) ? `<span class="chip opened">opened · R${roundOf(m.id).no}</span>` : ''}</div>
+          <div class="m-name">${escapeHtml(m.name)}${roundOf(m.id) ? `<span class="chip opened">opened · ${roundOf(m.id).no}</span>` : ''}</div>
           <div class="m-sub">${last ? 'Last entry ' + formatDateShort(last) : 'No entries yet'}</div>
         </div>
         <div class="m-right">
@@ -1019,7 +1083,7 @@ function renderDetail(memberId){
   if(m.phone) metaParts.push(escapeHtml(m.phone));
   metaParts.push('Added ' + formatDateShort(m.createdAt));
   const ro = roundOf(m.id);
-  if(ro) metaParts.push('★ Kameeti opened · Round ' + ro.no + ' · ' + formatDateShort(ro.date) + (ro.time ? ' · ' + fmtTime(ro.time) : ''));
+  if(ro) metaParts.push('★ Kameeti opened · ' + ro.no + ' · ' + formatDateShort(ro.date) + (ro.time ? ' · ' + fmtTime(ro.time) : ''));
   document.getElementById('detailMeta').innerHTML = metaParts.map(p=>`<span>${p}</span>`).join('<span>·</span>');
 
   const list = document.getElementById('txListWrap');
@@ -1147,6 +1211,7 @@ function showApp(){
   document.getElementById('kName').textContent = pr.kameeti || '';
   const on = !!session;
   document.getElementById('logoutItem').style.display = on ? 'flex' : 'none';
+  document.getElementById('profileItem').style.display = on ? 'flex' : 'none';
   document.getElementById('logoutDiv').style.display = on ? 'block' : 'none';
   document.getElementById('whoAmI').textContent = on ? '@' + session.user : '';
 }
@@ -1186,6 +1251,55 @@ async function enterApp(){
       saveData(); renderAll();
     }
   }catch(e){ showToast('Offline. Showing data saved on this device.'); }
+}
+
+/* ---------------- CLEAR ALL + PROFILE ---------------- */
+function srvMsg(r, fallback){ return r && r.msg === 'Unknown action' ? 'Server needs the updated Code.gs' : ((r && r.msg) || fallback); }
+function sessionEnded(r){
+  if(r && r.auth === false){ logoutLocal(); ['clearOverlay','profileOverlay'].forEach(closeOverlay); showAuth('login', r.msg || 'Please log in again'); return true; }
+  return false;
+}
+function openClear(){
+  closeSide();
+  document.getElementById('clPass').value = '';
+  document.getElementById('clPassField').style.display = session ? 'block' : 'none';
+  openOverlay('clearOverlay');
+}
+async function doClear(){
+  if(session){
+    const pass = document.getElementById('clPass').value;
+    if(!pass){ showToast('Enter your password'); return; }
+    busy('clBtn', true, true);
+    try{
+      const r = await api({ a:'clear', pass });
+      if(!r.ok){ busy('clBtn', false); if(!sessionEnded(r)) showToast(srvMsg(r,'Could not clear')); return; }
+    }catch(e){ busy('clBtn', false); showToast('Network or server error'); return; }
+    busy('clBtn', false);
+  }
+  data = { members: [], rounds: [], meta: { version:1, period } };
+  saveData(); closeOverlay('clearOverlay'); renderAll();
+  showToast('All records cleared');
+}
+function openProfile(){
+  closeSide();
+  const pr = (session && session.profile) || {};
+  const row = (k,v)=> `<div><span style="color:var(--text-faint)">${k}:</span> ${escapeHtml(v || '-')}</div>`;
+  document.getElementById('pfInfo').innerHTML = row('Name', pr.name) + row('Kameeti', pr.kameeti) + row('Username', session ? session.user : '') + row('Phone', pr.phone);
+  ['pfOld','pfNew','pfNew2'].forEach(id=> document.getElementById(id).value = '');
+  openOverlay('profileOverlay');
+}
+async function doChangePass(){
+  const o = document.getElementById('pfOld').value, n = document.getElementById('pfNew').value, n2 = document.getElementById('pfNew2').value;
+  if(!o || !n){ showToast('Fill all password fields'); return; }
+  if(n.length < 6){ showToast('New password must be 6+ characters'); return; }
+  if(n !== n2){ showToast('New passwords do not match'); return; }
+  busy('pfBtn', true, true);
+  try{
+    const r = await api({ a:'changePass', pass:o, newPass:n });
+    if(r.ok){ closeOverlay('profileOverlay'); showToast('Password updated'); }
+    else if(!sessionEnded(r)) showToast(srvMsg(r,'Could not update password'));
+  }catch(e){ showToast('Network or server error'); }
+  busy('pfBtn', false);
 }
 
 /* ---------------- ADMIN (owner only) ---------------- */
