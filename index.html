@@ -97,6 +97,20 @@
   .chip.pending{background:rgba(180,87,10,.15);color:var(--amber);}
   .chip.approved{background:var(--green-dim);color:var(--green);}
   .chip.rejected,.chip.blocked{background:var(--red-dim);color:var(--red);}
+  .field select{width:100%;padding:12px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;}
+  .rcard{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--border);border-radius:10px;padding:12px;margin:0 16px 10px;}
+  .rcard.current{border-left-color:var(--green);}
+  .rcard.opened{border-left-color:var(--green);}
+  .r-top{display:flex;justify-content:space-between;align-items:center;font-size:14px;}
+  .r-sub{font-size:11.5px;color:var(--text-faint);margin-top:2px;}
+  .r-nums{display:flex;gap:24px;margin:10px 0;}
+  .r-nums small{display:block;font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.6px;}
+  .r-nums b{font-size:16px;}
+  .r-win{font-size:12.5px;color:var(--green);line-height:1.5;}
+  .r-wait{font-size:12px;color:var(--text-faint);}
+  .rcard .btn{padding:9px 14px;}
+  .chip.current,.chip.opened{background:var(--green-dim);color:var(--green);}
+  .chip.opened{margin-left:6px;vertical-align:middle;}
   /* TICKER */
   .ticker{
     margin-top:12px;
@@ -380,7 +394,8 @@
 
   <div class="tabs">
     <button id="tabMembers" class="on" onclick="setView('members')">Members</button>
-    <button id="tabPayments" onclick="setView('payments')">Payments Record</button>
+    <button id="tabPayments" onclick="setView('payments')">Payments</button>
+    <button id="tabRounds" onclick="setView('rounds')">Rounds</button>
   </div>
 
   <!-- LIST -->
@@ -406,7 +421,9 @@
       <button data-p="half" onclick="setPeriod('half')">15 Days</button>
       <button data-p="monthly" onclick="setPeriod('monthly')">Monthly</button>
     </div>
-    <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes on the home page.</div>
+    <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes and the Rounds tab.</div>
+    <div class="side-label" style="margin-top:14px">Kameeti start date</div>
+    <div class="seg"><input type="date" id="startInput" style="flex:2;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);min-width:0"><button onclick="saveStart()">Save</button></div>
     <div class="side-divider" id="logoutDiv" style="display:none"></div>
     <div class="side-item" id="logoutItem" onclick="logout()" style="display:none"><span class="ic">⎋</span> Logout <span id="whoAmI" style="color:var(--text-faint);font-size:11px;margin-left:auto"></span></div>
   </div>
@@ -515,6 +532,20 @@
   </div>
 </div>
 
+<!-- OPEN KAMEETI MODAL -->
+<div class="overlay center" id="roundOverlay">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="rdTitle">Open kameeti</h2><span class="sheet-close" onclick="closeOverlay('roundOverlay')">✕</span></div>
+    <div class="sheet-body">
+      <div class="helper" id="rdInfo" style="margin-bottom:12px"></div>
+      <input type="hidden" id="rdNo">
+      <div class="field"><label>Who gets this round?</label><select id="rdMember"></select></div>
+      <div class="warn" style="display:block">This cannot be changed later.</div>
+      <button class="btn btn-primary btn-block" onclick="saveRound()">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <!-- CONFIRM MODAL -->
 <div class="overlay center" id="confirmOverlay">
   <div class="sheet">
@@ -544,6 +575,16 @@ function loadData(){
       if(parsed && Array.isArray(parsed.members)) data = parsed;
     }
   }catch(e){ console.error('load failed', e); }
+  syncMeta();
+}
+function syncMeta(){
+  if(!data.meta) data.meta = { version:1 };
+  if(!Array.isArray(data.rounds)) data.rounds = [];
+  if(data.meta.period && typeof PERIOD_TXT !== 'undefined' && PERIOD_TXT[data.meta.period]){
+    period = data.meta.period;
+    try{ localStorage.setItem('kameetiPeriod', period); }catch(e){}
+  }
+  if(typeof markPeriod === 'function') markPeriod();
 }
 function saveData(){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
@@ -578,18 +619,22 @@ let period = 'weekly';
 try{ period = localStorage.getItem('kameetiPeriod') || 'weekly'; }catch(e){}
 const PERIOD_TXT = { weekly:'This Week', half:'This 15 Days', monthly:'This Month' };
 const PERIOD_NOTE = { weekly:'Weekly due', half:'15-day due', monthly:'Monthly due' };
-function periodRange(){
-  const [y,m,d] = todayISO().split('-').map(Number);
-  const iso = (Y,M,D)=> new Date(Date.UTC(Y,M-1,D)).toISOString().slice(0,10);
-  if(period==='monthly') return [iso(y,m,1), iso(y,m+1,0)];
-  if(period==='half') return d<=15 ? [iso(y,m,1), iso(y,m,15)] : [iso(y,m,16), iso(y,m+1,0)];
+function isoOf(Y,M,D){ return new Date(Date.UTC(Y,M-1,D)).toISOString().slice(0,10); }
+function addDaysISO(iso,n){ const [y,m,d] = iso.split('-').map(Number); return isoOf(y,m,d+n); }
+function rangeOf(date){
+  const [y,m,d] = date.split('-').map(Number);
+  if(period==='monthly') return [isoOf(y,m,1), isoOf(y,m+1,0)];
+  if(period==='half') return d<=15 ? [isoOf(y,m,1), isoOf(y,m,15)] : [isoOf(y,m,16), isoOf(y,m+1,0)];
   const dow = (new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;
-  return [iso(y,m,d-dow), iso(y,m,d-dow+6)];
+  return [isoOf(y,m,d-dow), isoOf(y,m,d-dow+6)];
 }
+function periodRange(){ return rangeOf(todayISO()); }
 function inPeriod(date){ const [s,e] = periodRange(); return date>=s && date<=e; }
 function setPeriod(p){
   period = p;
   try{ localStorage.setItem('kameetiPeriod', p); }catch(e){}
+  if(!data.meta) data.meta = { version:1 };
+  data.meta.period = p; saveData();
   markPeriod(); renderAll(); closeSide();
   showToast('Period: ' + ({weekly:'Weekly',half:'15 Days',monthly:'Monthly'}[p]));
 }
@@ -671,16 +716,94 @@ function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+/* ---------------- ROUNDS (kameeti opening) ---------------- */
+function rounds(){ if(!Array.isArray(data.rounds)) data.rounds = []; return data.rounds; }
+function roundOf(memberId){ return rounds().find(r=> r.winner===memberId); }
+function startDate(){
+  if(!data.meta) data.meta = { version:1 };
+  if(!data.meta.start){
+    let min = '';
+    data.members.forEach(m=> m.transactions.forEach(t=>{ if(!min || t.date < min) min = t.date; }));
+    data.meta.start = min || todayISO();
+    saveData();
+  }
+  return data.meta.start;
+}
+function fillStart(){ const el = document.getElementById('startInput'); if(el) el.value = startDate(); }
+function saveStart(){
+  const v = document.getElementById('startInput').value;
+  if(!v){ showToast('Pick a start date'); return; }
+  data.meta.start = v; saveData(); renderAll(); closeSide();
+  showToast('Start date saved');
+}
+function windowsList(n){
+  const out = []; let w = rangeOf(startDate());
+  for(let i=0;i<n;i++){ out.push(w); w = rangeOf(addDaysISO(w[1],1)); }
+  return out;
+}
+function roundTotals(s,e){
+  let col = 0, due = 0;
+  data.members.forEach(m=> m.transactions.forEach(t=>{
+    if(t.date>=s && t.date<=e){ if(t.type==='paid') col += t.amount; else due += t.amount; }
+  }));
+  return { col, due, pend: Math.max(0, due-col) };
+}
+function renderRounds(wrap){
+  const n = data.members.length, wins = windowsList(n), today = todayISO(), opened = rounds();
+  let html = `<div class="section-label"><span>Rounds</span><span>${opened.length} of ${n} opened</span></div>`;
+  for(let i=1;i<=n;i++){
+    const r = opened.find(x=> x.no===i);
+    const [s,e] = r ? [r.s, r.e] : wins[i-1];
+    const t = roundTotals(s,e);
+    const st = today < s ? 'upcoming' : (today > e ? 'past' : 'current');
+    const win = r ? data.members.find(m=> m.id===r.winner) : null;
+    let foot;
+    if(r) foot = `<div class="r-win">★ ${escapeHtml(win ? win.name : 'Member')} opened · ${formatDateShort(r.date)}${r.time ? ' · ' + fmtTime(r.time) : ''}<br>Payout ${fmt(r.pot)}</div>`;
+    else if(st==='upcoming') foot = '<div class="r-wait">Not started yet</div>';
+    else foot = `<button class="btn btn-primary" onclick="openRoundModal(${i})">Open kameeti</button>`;
+    html += `<div class="rcard ${r ? 'opened' : st}">
+      <div class="r-top"><b>Round ${i}</b><span class="chip ${r ? 'opened' : (st==='current' ? 'current' : '')}" style="margin:0">${r ? 'opened' : st}</span></div>
+      <div class="r-sub">${formatDateShort(s)} – ${formatDateShort(e)}</div>
+      <div class="r-nums"><div><small>Collected</small><b class="num" style="color:var(--green)">${fmt(t.col)}</b></div><div><small>Pending</small><b class="num" style="color:var(--red)">${fmt(t.pend)}</b></div></div>
+      ${foot}</div>`;
+  }
+  wrap.innerHTML = html;
+}
+function openRoundModal(no){
+  const eligible = data.members.filter(m=> !roundOf(m.id));
+  if(!eligible.length){ showToast('Every member has already opened'); return; }
+  const [s,e] = windowsList(data.members.length)[no-1];
+  const t = roundTotals(s,e);
+  document.getElementById('rdNo').value = no;
+  document.getElementById('rdTitle').textContent = 'Open kameeti · Round ' + no;
+  document.getElementById('rdInfo').textContent = formatDateShort(s) + ' – ' + formatDateShort(e) + ' · Collected ' + fmt(t.col);
+  document.getElementById('rdMember').innerHTML = eligible.map(m=> `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+  openOverlay('roundOverlay');
+}
+function saveRound(){
+  const no = parseInt(document.getElementById('rdNo').value, 10);
+  const winner = document.getElementById('rdMember').value;
+  if(!no || !winner) return;
+  if(rounds().some(r=> r.no===no || r.winner===winner)){ showToast('Already opened'); return; }
+  const [s,e] = windowsList(data.members.length)[no-1];
+  rounds().push({ id: uid(), no, s, e, winner, date: todayISO(), time: nowTime(), pot: roundTotals(s,e).col, createdAt: nowMs() });
+  saveData(); closeOverlay('roundOverlay'); renderAll();
+  showToast('Round ' + no + ' opened');
+}
+
 function renderList(){
   const wrap = document.getElementById('listWrap');
   const q = document.getElementById('searchInput').value.trim().toLowerCase();
   document.getElementById('tabMembers').classList.toggle('on', view==='members');
   document.getElementById('tabPayments').classList.toggle('on', view==='payments');
+  document.getElementById('tabRounds').classList.toggle('on', view==='rounds');
 
   if(!data.members.length){
     wrap.innerHTML = `<div class="empty-state"><div class="glyph">+</div><p>No members yet.<br>Add your first member.</p></div>`;
     return;
   }
+
+  if(view==='rounds'){ renderRounds(wrap); return; }
 
   if(view==='payments'){
     const rows = [];
@@ -722,7 +845,7 @@ function renderList(){
       <div class="member-row ${cls}" data-id="${m.id}" onclick="openDetail('${m.id}')">
         <div class="avatar">${initials(m.name) || '?'}</div>
         <div class="m-info">
-          <div class="m-name">${escapeHtml(m.name)}</div>
+          <div class="m-name">${escapeHtml(m.name)}${roundOf(m.id) ? `<span class="chip opened">opened · R${roundOf(m.id).no}</span>` : ''}</div>
           <div class="m-sub">${last ? 'Last entry ' + formatDateShort(last) : 'No entries yet'}</div>
         </div>
         <div class="m-right">
@@ -895,6 +1018,8 @@ function renderDetail(memberId){
   const metaParts = [];
   if(m.phone) metaParts.push(escapeHtml(m.phone));
   metaParts.push('Added ' + formatDateShort(m.createdAt));
+  const ro = roundOf(m.id);
+  if(ro) metaParts.push('★ Kameeti opened · Round ' + ro.no + ' · ' + formatDateShort(ro.date) + (ro.time ? ' · ' + fmtTime(ro.time) : ''));
   document.getElementById('detailMeta').innerHTML = metaParts.map(p=>`<span>${p}</span>`).join('<span>·</span>');
 
   const list = document.getElementById('txListWrap');
@@ -921,7 +1046,7 @@ function renderDetail(memberId){
 
 
 /* ---------------- SIDE MENU ---------------- */
-function openSide(){
+function openSide(){ fillStart();
   document.getElementById('sidePanel').classList.add('open');
   document.getElementById('backdrop').classList.add('show');
 }
@@ -1050,7 +1175,7 @@ async function enterApp(){
     if(isDirty()){ pushNow(); return; }
     if(r.data){
       const p = JSON.parse(r.data);
-      if(p && Array.isArray(p.members)){ data = p; try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){} renderAll(); }
+      if(p && Array.isArray(p.members)){ data = p; syncMeta(); try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){} renderAll(); }
     } else {
       if(!data.members.length){
         try{
