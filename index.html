@@ -308,6 +308,63 @@
 
   #importFile{display:none;}
   ::-webkit-scrollbar{width:0;height:0;}
+
+  /* ---- theme polish ---- */
+  :root{color-scheme:light;}
+  :root[data-theme="dark"]{color-scheme:dark;}
+  input[type="date"]{
+    -webkit-appearance:none;appearance:none;display:block;width:100%;min-height:42px;padding:10px 12px;
+    border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);
+    font:inherit;font-size:14px;outline:none;text-align:left;
+  }
+  input[type="date"]:focus{border-color:var(--green);}
+  input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.8;}
+  .pick-list{max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
+  .pick-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-size:14px;transition:background .15s,border-color .15s;}
+  .pick-item .rad{width:16px;height:16px;border-radius:50%;border:2px solid var(--text-faint);flex-shrink:0;transition:border-color .15s;}
+  .pick-item.on{border-color:var(--green);background:var(--green-dim);}
+  .pick-item.on .rad{border-color:var(--green);background:radial-gradient(var(--green) 42%,transparent 48%);}
+
+  /* ---- merged stats card ---- */
+  .stats-card{margin:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+  .stats-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-bottom:1px solid var(--border-soft);background:var(--panel2);}
+  .pbtn{font-size:11px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:var(--panel);color:var(--text-dim);cursor:pointer;white-space:nowrap;}
+  .pbtn:disabled{opacity:.35;cursor:default;}
+  .plabel{flex:1;text-align:center;font-size:11px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;}
+  .stat-cell{padding:10px 10px 9px;min-width:0;}
+  .stat-cell + .stat-cell{border-left:1px solid var(--border-soft);}
+  .stat-cell .stat-label{min-height:0;}
+
+  /* ---- menu animation ---- */
+  .backdrop{display:block;opacity:0;pointer-events:none;transition:opacity .3s ease;}
+  .backdrop.show{opacity:1;pointer-events:auto;}
+  .side-panel{transition:transform .34s cubic-bezier(.22,.8,.3,1),box-shadow .34s ease;}
+  .side-panel.open{box-shadow:-14px 0 36px rgba(0,0,0,.28);}
+  .side-panel.open .side-body > *{animation:itemIn .4s cubic-bezier(.22,.8,.3,1) both;}
+  .side-panel.open .side-body > *:nth-child(1){animation-delay:.06s;}
+  .side-panel.open .side-body > *:nth-child(2){animation-delay:.10s;}
+  .side-panel.open .side-body > *:nth-child(3){animation-delay:.14s;}
+  .side-panel.open .side-body > *:nth-child(4){animation-delay:.18s;}
+  .side-panel.open .side-body > *:nth-child(5){animation-delay:.22s;}
+  .side-panel.open .side-body > *:nth-child(6){animation-delay:.26s;}
+  .side-panel.open .side-body > *:nth-child(7){animation-delay:.30s;}
+  .side-panel.open .side-body > *:nth-child(8){animation-delay:.34s;}
+  .side-panel.open .side-body > *:nth-child(n+9){animation-delay:.38s;}
+  @keyframes itemIn{from{opacity:0;transform:translateX(22px);}to{opacity:1;transform:none;}}
+  .overlay.show{animation:fadeIn .2s ease;}
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+  /* ---- profile page ---- */
+  .page{position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;visibility:hidden;transform:translateX(100%);transition:transform .32s cubic-bezier(.22,.8,.3,1),visibility 0s .32s;}
+  .page.show{visibility:visible;transform:none;transition:transform .32s cubic-bezier(.22,.8,.3,1);}
+  .page-top{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 12px;background:var(--bg);border-bottom:1px solid var(--border-soft);z-index:1;}
+  .page-top h2{font-size:16px;margin:0;}
+  .page-back{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:18px;cursor:pointer;}
+  .page-body{max-width:480px;margin:0 auto;padding:16px;}
+  .p-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;}
+  .p-title{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--text-faint);margin-bottom:12px;}
+  .a-temp{background:var(--green-dim);border:1px solid var(--green);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;line-height:1.5;}
 </style>
 </head>
 <body class="noauth">
@@ -366,21 +423,28 @@
   </div>
 
   <!-- STATS -->
-  <div class="stats">
-    <div class="stat-card">
-      <div class="stat-label" id="lblCollected">Collected This Week</div>
-      <div class="stat-value num stat-green" id="statCollected">0</div>
-      <div class="stat-sub">Collected</div>
+  <div class="stats-card">
+    <div class="stats-head">
+      <button class="pbtn" id="pPrev" onclick="shiftPeriod(-1)">‹ Previous</button>
+      <span class="plabel" id="pLabel"></span>
+      <button class="pbtn" id="pNext" onclick="shiftPeriod(1)">Next ›</button>
     </div>
-    <div class="stat-card">
-      <div class="stat-label" id="lblPending">Pending This Week</div>
-      <div class="stat-value num stat-red" id="statPending">0</div>
-      <div class="stat-sub" id="statPendingSub">Pending</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Total Collection</div>
-      <div class="stat-value num" id="statTotal">0</div>
-      <div class="stat-sub">All time</div>
+    <div class="stats-row">
+      <div class="stat-cell">
+        <div class="stat-label">Collected</div>
+        <div class="stat-value num stat-green" id="statCollected">0</div>
+        <div class="stat-sub">In this period</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">Pending</div>
+        <div class="stat-value num stat-red" id="statPending">0</div>
+        <div class="stat-sub" id="statPendingSub">Total due 0</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">Total</div>
+        <div class="stat-value num" id="statTotal">0</div>
+        <div class="stat-sub">All time</div>
+      </div>
     </div>
   </div>
 
@@ -424,7 +488,7 @@
     </div>
     <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes and the Rounds tab.</div>
     <div class="side-label" style="margin-top:14px">Kameeti start date</div>
-    <div class="seg"><input type="date" id="startInput" style="flex:2;padding:9px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);min-width:0"><button onclick="saveStart()">Save</button></div>
+    <div class="seg"><input type="date" id="startInput" style="flex:2;min-width:0"><button onclick="saveStart()">Save</button></div>
     <div class="side-divider"></div>
     <div class="side-item" id="profileItem" onclick="openProfile()" style="display:none"><span class="ic">☺</span> Profile</div>
     <div class="side-item" style="color:var(--red)" onclick="openClear()"><span class="ic">✕</span> Clear all records</div>
@@ -471,7 +535,7 @@
     <div class="sheet-body">
       <div class="field" id="txMemberField">
         <label>Member</label>
-        <select id="txMember"></select>
+        <div class="pick-list" id="txMemberList"></div><input type="hidden" id="txMember">
       </div>
       <div class="type-toggle">
         <button id="toggleDue" onclick="setTxType('due')">RECORD DUE</button>
@@ -548,12 +612,21 @@
   </div>
 </div>
 
-<!-- PROFILE MODAL -->
-<div class="overlay center" id="profileOverlay">
-  <div class="sheet">
-    <div class="sheet-head"><h2>Profile</h2><span class="sheet-close" onclick="closeOverlay('profileOverlay')">✕</span></div>
-    <div class="sheet-body">
-      <div class="helper" id="pfInfo" style="margin-bottom:14px;line-height:1.7"></div>
+<!-- PROFILE PAGE -->
+<div class="page" id="profilePage">
+  <div class="page-top"><button class="page-back" onclick="closeProfile()">←</button><h2>Profile</h2></div>
+  <div class="page-body">
+    <div class="p-card">
+      <div class="p-title">Details</div>
+      <div class="field"><label>Name</label><input type="text" id="pfName" autocomplete="name"></div>
+      <div class="field"><label>Username</label><input type="text" id="pfUser" autocapitalize="none" autocomplete="username" oninput="pfUserChanged()"></div>
+      <div class="field" id="pfPwField" style="display:none"><label>Current password (needed to change username)</label><input type="password" id="pfPw1" autocomplete="current-password"></div>
+      <div class="field"><label>Kameeti name</label><input type="text" id="pfKam"></div>
+      <div class="field"><label>Phone</label><input type="tel" id="pfPhone" autocomplete="tel"></div>
+      <button class="btn btn-primary btn-block" id="pfSaveBtn" onclick="saveProfile()">Save changes</button>
+    </div>
+    <div class="p-card">
+      <div class="p-title">Change password</div>
       <div class="field"><label>Current password</label><input type="password" id="pfOld" autocomplete="current-password"></div>
       <div class="field"><label>New password (min 6)</label><input type="password" id="pfNew" autocomplete="new-password"></div>
       <div class="field"><label>Confirm new password</label><input type="password" id="pfNew2" autocomplete="new-password"></div>
@@ -569,7 +642,7 @@
     <div class="sheet-body">
       <div class="helper" id="rdInfo" style="margin-bottom:12px"></div>
       <input type="hidden" id="rdNo">
-      <div class="field"><label>Who gets this round?</label><select id="rdMember"></select></div>
+      <div class="field"><label>Who gets this round?</label><div class="pick-list" id="rdList"></div><input type="hidden" id="rdMember"></div>
       <div class="warn" style="display:block">This cannot be changed later.</div>
       <button class="btn btn-primary btn-block" onclick="saveRound()">Confirm</button>
     </div>
@@ -690,7 +763,7 @@ function rangeOf(date){
 function periodRange(){ return rangeOf(todayISO()); }
 function inPeriod(date){ const [s,e] = periodRange(); return date>=s && date<=e; }
 function setPeriod(p){
-  period = p;
+  period = p; periodOffset = 0;
   try{ localStorage.setItem('kameetiPeriod', p); }catch(e){}
   if(!data.meta) data.meta = { version:1 };
   data.meta.period = p; saveData();
@@ -751,22 +824,44 @@ function renderTicker(){
   track.innerHTML = items.join('') + items.join('');
 }
 
+let periodOffset = 0;
+function viewRange(){
+  let [a,b] = periodRange();
+  for(let i=0;i<Math.abs(periodOffset);i++){
+    if(periodOffset < 0) [a,b] = rangeOf(addDaysISO(a,-1));
+    else [a,b] = rangeOf(addDaysISO(b,1));
+  }
+  return [a,b];
+}
+function shiftPeriod(d){
+  if(d > 0 && periodOffset >= 0) return;
+  periodOffset += d; renderStats();
+}
 function renderStats(){
-  let pCollected = 0, total = 0, pPending = 0, outstanding = 0;
+  const [a,b] = viewRange();
+  let col = 0, total = 0, pen = 0, out = 0, earliest = '';
   data.members.forEach(m=>{
-    let pDue = 0;
+    let pDue = 0, balEnd = 0;
     m.transactions.forEach(t=>{
-      if(t.type==='paid'){ total += t.amount; if(inPeriod(t.date)) pCollected += t.amount; }
-      else if(inPeriod(t.date)) pDue += t.amount;
+      if(!earliest || t.date < earliest) earliest = t.date;
+      if(t.type==='paid'){
+        total += t.amount;
+        if(t.date>=a && t.date<=b) col += t.amount;
+        if(t.date<=b) balEnd -= t.amount;
+      } else {
+        if(t.date<=b) balEnd += t.amount;
+        if(t.date>=a && t.date<=b) pDue += t.amount;
+      }
     });
-    const bal = memberBalance(m);
-    if(bal > 0){ outstanding += bal; pPending += Math.min(bal, pDue); }
+    if(balEnd > 0){ out += balEnd; pen += Math.min(balEnd, pDue); }
   });
-  document.getElementById('lblCollected').textContent = 'Collected ' + PERIOD_TXT[period];
-  document.getElementById('lblPending').textContent = 'Pending ' + PERIOD_TXT[period];
-  document.getElementById('statCollected').textContent = fmt(pCollected);
-  document.getElementById('statPending').textContent = fmt(pPending);
-  document.getElementById('statPendingSub').textContent = 'Total due ' + fmt(outstanding);
+  const name = periodOffset===0 ? PERIOD_TXT[period] : (periodOffset===-1 ? 'Previous' : Math.abs(periodOffset) + ' back');
+  document.getElementById('pLabel').textContent = name + ' · ' + formatDateShort(a) + ' – ' + formatDateShort(b);
+  document.getElementById('pPrev').disabled = !earliest || a <= earliest;
+  document.getElementById('pNext').style.visibility = periodOffset < 0 ? 'visible' : 'hidden';
+  document.getElementById('statCollected').textContent = fmt(col);
+  document.getElementById('statPending').textContent = fmt(pen);
+  document.getElementById('statPendingSub').textContent = 'Total due ' + fmt(out);
   document.getElementById('statTotal').textContent = fmt(total);
 }
 
@@ -784,7 +879,7 @@ function saveStart(){
   const v = document.getElementById('startInput').value;
   if(!v){ showToast('Pick a start date'); return; }
   if(!data.meta) data.meta = { version:1 };
-  data.meta.start = v; saveData(); renderAll(); closeSide();
+  data.meta.start = v; periodOffset = 0; saveData(); renderAll(); closeSide();
   showToast('Start date saved');
 }
 function startFromRounds(){
@@ -810,7 +905,7 @@ function renderRounds(wrap){
   if(!startDate()){
     wrap.innerHTML = `<div class="rcard"><div class="r-top"><b>Select start date</b></div>
       <div class="r-sub">Rounds begin from this date.</div>
-      <div style="display:flex;gap:8px;margin-top:12px"><input type="date" id="rsInput" style="flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text)"><button class="btn btn-primary" onclick="startFromRounds()">Start</button></div></div>`;
+      <div style="display:flex;gap:8px;margin-top:12px"><input type="date" id="rsInput" style="flex:1;min-width:0"><button class="btn btn-primary" onclick="startFromRounds()">Start</button></div></div>`;
     return;
   }
   const n = data.members.length, wins = windowsList(n), today = todayISO(), opened = rounds();
@@ -841,7 +936,7 @@ function openRoundModal(no){
   document.getElementById('rdNo').value = no;
   document.getElementById('rdTitle').textContent = 'Open kameeti · ' + no;
   document.getElementById('rdInfo').textContent = formatDateShort(s) + ' – ' + formatDateShort(e) + ' · Collected ' + fmt(t.col);
-  document.getElementById('rdMember').innerHTML = eligible.map(m=> `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+  fillPick('rdList','rdMember', eligible);
   openOverlay('roundOverlay');
 }
 function saveRound(){
@@ -968,6 +1063,16 @@ function saveMember(){
 let txType = 'due';
 let txFixedMemberId = null;
 
+function fillPick(listId, hiddenId, items){
+  document.getElementById(listId).innerHTML = items.map((m,i)=> `<div class="pick-item${i===0?' on':''}" data-id="${m.id}" onclick="pickItem(this,'${listId}','${hiddenId}')"><span class="rad"></span><span>${escapeHtml(m.name)}</span></div>`).join('');
+  document.getElementById(hiddenId).value = items.length ? items[0].id : '';
+}
+function pickItem(el, listId, hiddenId){
+  document.querySelectorAll('#'+listId+' .pick-item').forEach(x=> x.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById(hiddenId).value = el.dataset.id;
+}
+
 function openTxModal(memberId, type){
   txFixedMemberId = memberId || null;
   txType = type || 'due';
@@ -980,7 +1085,7 @@ function openTxModal(memberId, type){
     document.getElementById('txMemberField').style.display = 'none';
   } else {
     document.getElementById('txMemberField').style.display = 'block';
-    sel.innerHTML = data.members.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+    fillPick('txMemberList','txMember', data.members);
   }
   document.getElementById('txAmount').value = '';
   document.getElementById('txDate').value = todayISO();
@@ -1256,7 +1361,7 @@ async function enterApp(){
 /* ---------------- CLEAR ALL + PROFILE ---------------- */
 function srvMsg(r, fallback){ return r && r.msg === 'Unknown action' ? 'Server needs the updated Code.gs' : ((r && r.msg) || fallback); }
 function sessionEnded(r){
-  if(r && r.auth === false){ logoutLocal(); ['clearOverlay','profileOverlay'].forEach(closeOverlay); showAuth('login', r.msg || 'Please log in again'); return true; }
+  if(r && r.auth === false){ logoutLocal(); closeOverlay('clearOverlay'); closeProfile(); showAuth('login', r.msg || 'Please log in again'); return true; }
   return false;
 }
 function openClear(){
@@ -1276,17 +1381,50 @@ async function doClear(){
     }catch(e){ busy('clBtn', false); showToast('Network or server error'); return; }
     busy('clBtn', false);
   }
-  data = { members: [], rounds: [], meta: { version:1, period } };
+  data = { members: [], rounds: [], meta: { version:1, period } }; periodOffset = 0;
   saveData(); closeOverlay('clearOverlay'); renderAll();
   showToast('All records cleared');
 }
 function openProfile(){
   closeSide();
   const pr = (session && session.profile) || {};
-  const row = (k,v)=> `<div><span style="color:var(--text-faint)">${k}:</span> ${escapeHtml(v || '-')}</div>`;
-  document.getElementById('pfInfo').innerHTML = row('Name', pr.name) + row('Kameeti', pr.kameeti) + row('Username', session ? session.user : '') + row('Phone', pr.phone);
-  ['pfOld','pfNew','pfNew2'].forEach(id=> document.getElementById(id).value = '');
-  openOverlay('profileOverlay');
+  document.getElementById('pfName').value = pr.name || '';
+  document.getElementById('pfUser').value = session ? session.user : '';
+  document.getElementById('pfKam').value = pr.kameeti || '';
+  document.getElementById('pfPhone').value = pr.phone || '';
+  ['pfPw1','pfOld','pfNew','pfNew2'].forEach(id=> document.getElementById(id).value = '');
+  document.getElementById('pfPwField').style.display = 'none';
+  document.getElementById('profilePage').classList.add('show');
+}
+function closeProfile(){ document.getElementById('profilePage').classList.remove('show'); }
+function pfUserChanged(){
+  const v = document.getElementById('pfUser').value.trim().toLowerCase();
+  document.getElementById('pfPwField').style.display = (session && v !== session.user) ? 'block' : 'none';
+}
+async function saveProfile(){
+  const name = $v('pfName'), user = $v('pfUser').toLowerCase(), kam = $v('pfKam'), phone = $v('pfPhone');
+  const pw = document.getElementById('pfPw1').value;
+  if(!name || !kam){ showToast('Name and kameeti name are required'); return; }
+  if(!/^[a-z0-9_]{3,20}$/.test(user)){ showToast('Username: 3-20 letters, numbers or _'); return; }
+  const changed = user !== session.user;
+  if(changed && !pw){ showToast('Enter your current password'); return; }
+  busy('pfSaveBtn', true, true);
+  try{
+    if(changed && isDirty()) await pushNow();
+    const r = await api({ a:'updateProfile', name, kameeti:kam, phone, newUser:user, pass:pw });
+    if(r.ok){
+      if(r.user !== session.user){
+        const oldKey = STORAGE_KEY, oldDirty = dirtyKey;
+        session.user = r.user;
+        STORAGE_KEY = 'kameetiData_' + r.user; dirtyKey = 'kameetiDirty_' + r.user;
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); localStorage.removeItem(oldKey); localStorage.removeItem(oldDirty); }catch(e){}
+      }
+      session.profile = r.profile; writeSession(session); showApp();
+      document.getElementById('pfPw1').value = ''; document.getElementById('pfPwField').style.display = 'none';
+      showToast('Profile updated');
+    } else if(!sessionEnded(r)) showToast(srvMsg(r,'Could not update profile'));
+  }catch(e){ showToast('Network or server error'); }
+  busy('pfSaveBtn', false);
 }
 async function doChangePass(){
   const o = document.getElementById('pfOld').value, n = document.getElementById('pfNew').value, n2 = document.getElementById('pfNew2').value;
@@ -1296,7 +1434,7 @@ async function doChangePass(){
   busy('pfBtn', true, true);
   try{
     const r = await api({ a:'changePass', pass:o, newPass:n });
-    if(r.ok){ closeOverlay('profileOverlay'); showToast('Password updated'); }
+    if(r.ok){ ['pfOld','pfNew','pfNew2'].forEach(id=> document.getElementById(id).value = ''); showToast('Password updated'); }
     else if(!sessionEnded(r)) showToast(srvMsg(r,'Could not update password'));
   }catch(e){ showToast('Network or server error'); }
   busy('pfBtn', false);
@@ -1306,7 +1444,7 @@ async function doChangePass(){
 async function adminCall(body){
   const r = await api(Object.assign({ code: adminCode }, body));
   if(!r.ok){ authMsg(r.msg || 'Admin error'); return false; }
-  authMsg(''); renderAdmin(r.users || []); return true;
+  authMsg(''); renderAdmin(r.users || [], r.temp); return true;
 }
 async function adminOpen(){
   adminCode = document.getElementById('aCode').value.trim();
@@ -1318,19 +1456,24 @@ async function adminOpen(){
 async function adminSet(user, status){
   try{ await adminCall({ a:'adminSet', username:user, status }); }catch(e){ authMsg('Network or server error'); }
 }
-function renderAdmin(users){
+function renderAdmin(users, temp){
   const el = document.getElementById('aList');
-  if(!users.length){ el.innerHTML = '<div class="empty-state" style="padding:20px"><p>No users yet.</p></div>'; return; }
+  let top = '';
+  if(temp) top = `<div class="a-temp">Temporary password for <b>@${escapeHtml(temp.username)}</b>:<div class="a-code num" style="font-size:18px">${escapeHtml(temp.pass)}</div>Share it with the user. They should log in and change it from Profile. It will not be shown again.</div>`;
+  if(!users.length){ el.innerHTML = top + '<div class="empty-state" style="padding:20px"><p>No users yet.</p></div>'; return; }
   const order = { pending:0, approved:1, rejected:2, blocked:3 };
   users.sort((a,b)=> ((order[a.status]??9)-(order[b.status]??9)) || String(b.created).localeCompare(String(a.created)));
-  el.innerHTML = users.map(u=>{
+  el.innerHTML = top + users.map(u=>{
     const ok = `<button class="btn btn-primary" onclick="adminSet('${u.username}','approved')">Approve</button>`;
     const btns = u.status==='pending' ? ok + `<button class="btn btn-outline-red" onclick="adminSet('${u.username}','rejected')">Reject</button>`
-               : u.status==='approved' ? `<button class="btn btn-outline-red" onclick="adminSet('${u.username}','blocked')">Block</button>` : ok;
+               : u.status==='approved' ? `<button class="btn btn-outline-red" onclick="adminSet('${u.username}','blocked')">Block</button><button class="btn btn-ghost" onclick="adminReset('${u.username}')">Reset password</button>` : ok;
     return `<div class="a-row"><div class="a-top"><b>${escapeHtml(u.name)}</b><span class="chip ${escapeHtml(u.status)}">${escapeHtml(u.status)}</span></div>
       <div class="a-sub">${escapeHtml(u.kameeti)} · @${escapeHtml(u.username)} · ${escapeHtml(u.phone||'-')}</div>
       <div class="a-code num">${escapeHtml(u.code)}</div><div class="a-btns">${btns}</div></div>`;
   }).join('');
+}
+async function adminReset(user){
+  try{ await adminCall({ a:'adminReset', username:user }); }catch(e){ authMsg('Network or server error'); }
 }
 
 /* ---------------- INIT ---------------- */
@@ -1344,6 +1487,35 @@ if(!API_URL){
   session = readSession();
   if(session) enterApp(); else showAuth('login');
 }
+/* ---------------- BACK BUTTON (phone) ---------------- */
+let navArmed = false;
+function armNav(){
+  if(navArmed) return;
+  navArmed = true;
+  history.replaceState({kl:0}, '');
+  history.pushState({kl:1}, '');
+}
+['pointerdown','keydown','touchstart'].forEach(ev=> window.addEventListener(ev, armNav, {passive:true}));
+function handleBack(){
+  const open = [...document.querySelectorAll('.overlay.show')];
+  if(open.length){ closeOverlay(open[open.length-1].id); return true; }
+  if(document.getElementById('profilePage').classList.contains('show')){ closeProfile(); return true; }
+  if(document.getElementById('sidePanel').classList.contains('open')){ closeSide(); return true; }
+  if(document.body.classList.contains('noauth')){
+    if(document.getElementById('viewLogin').style.display === 'none'){ showAuth('login'); return true; }
+    return false;
+  }
+  if(view !== 'members'){ setView('members'); return true; }
+  const q = document.getElementById('searchInput');
+  if(q.value){ q.value = ''; renderList(); return true; }
+  return false;
+}
+window.addEventListener('popstate', ()=>{
+  if(!navArmed) return;
+  if(handleBack()) history.pushState({kl:1}, '');
+  else { navArmed = false; history.back(); }
+});
+
 window.addEventListener('pagehide', ()=>{
   if(API_URL && session && isDirty()){
     try{ navigator.sendBeacon(API_URL, new Blob([JSON.stringify({a:'save',user:session.user,token:session.token,json:JSON.stringify(data)})],{type:'text/plain;charset=utf-8'})); }catch(e){}
