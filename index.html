@@ -365,6 +365,7 @@
   .page-body{max-width:480px;margin:0 auto;padding:16px;}
   .p-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;}
   .p-title{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--text-faint);margin-bottom:12px;}
+  .plan-box{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);font-size:13px;line-height:1.5;margin:0 2px;}
   .a-temp{background:var(--green-dim);border:1px solid var(--green);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;line-height:1.5;}
 </style>
 </head>
@@ -387,6 +388,11 @@
       <div class="field"><label>Your name</label><input type="text" id="sName"></div>
       <div class="field"><label>Kameeti name</label><input type="text" id="sKam" placeholder="e.g. Ali Group Kameeti"></div>
       <div class="field"><label>Phone</label><input type="tel" id="sPhone" placeholder="0300 1234567"></div>
+      <div class="field"><label>Period</label>
+        <div class="seg" id="sPeriodSeg" style="padding:0"><button type="button" data-p="weekly" class="on" onclick="pickPeriod('sPeriodSeg','weekly')">Weekly</button><button type="button" data-p="half" onclick="pickPeriod('sPeriodSeg','half')">15 Days</button><button type="button" data-p="monthly" onclick="pickPeriod('sPeriodSeg','monthly')">Monthly</button></div></div>
+      <div class="field"><label>Due per member (each period)</label><input type="number" id="sDue" inputmode="decimal" min="1" placeholder="e.g. 3000"></div>
+      <div class="field"><label>Start date</label><input type="date" id="sStart"></div>
+      <div class="warn" style="display:block;margin-bottom:12px">Period and due cannot be changed later.</div>
       <button class="btn btn-primary btn-block" id="sBtn" onclick="doSignup()">Request approval</button>
       <div class="auth-links"><a onclick="showAuth('login')">← Back to login</a></div>
     </div>
@@ -481,17 +487,10 @@
   <div class="side-body">
     <div class="side-item" onclick="openApplyModal()"><span class="ic">＋</span> Apply Dues To All</div>
     <div class="side-divider"></div>
-    <div class="side-label">Period</div>
-    <div class="seg" id="periodSeg">
-      <button data-p="weekly" onclick="setPeriod('weekly')">Weekly</button>
-      <button data-p="half" onclick="setPeriod('half')">15 Days</button>
-      <button data-p="monthly" onclick="setPeriod('monthly')">Monthly</button>
-    </div>
-    <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes and the Rounds tab.</div>
-    <div class="side-label" style="margin-top:14px">Due per member (each period)</div>
-    <div class="seg"><input type="number" id="dueInput" inputmode="decimal" min="0" placeholder="e.g. 3000" style="flex:2;min-width:0"><button onclick="saveDue()">Save</button></div>
+    <div class="side-label">Kameeti plan</div>
+    <div class="plan-box" id="planInfo"></div>
     <div class="side-label" style="margin-top:14px">Kameeti start date</div>
-    <div class="seg"><input type="date" id="startInput" style="flex:2;min-width:0"><button onclick="saveStart()">Save</button></div>
+    <div class="seg"><input type="date" id="startInput" style="flex:2;min-width:0"><button id="startSaveBtn" onclick="saveStart()">Save</button></div>
     <div class="side-divider"></div>
     <div class="side-item" id="profileItem" onclick="openProfile()" style="display:none"><span class="ic">☺</span> Profile</div>
     <div class="side-item" style="color:var(--red)" onclick="openClear()"><span class="ic">✕</span> Clear all records</div>
@@ -611,6 +610,21 @@
   </div>
 </div>
 
+<!-- ONE-TIME SETUP PAGE -->
+<div class="page" id="setupPage" style="z-index:80">
+  <div class="page-top"><h2>Set up your kameeti</h2></div>
+  <div class="page-body">
+    <div class="p-card">
+      <div class="field"><label>Period</label>
+        <div class="seg" id="stPeriodSeg" style="padding:0"><button type="button" data-p="weekly" class="on" onclick="pickPeriod('stPeriodSeg','weekly')">Weekly</button><button type="button" data-p="half" onclick="pickPeriod('stPeriodSeg','half')">15 Days</button><button type="button" data-p="monthly" onclick="pickPeriod('stPeriodSeg','monthly')">Monthly</button></div></div>
+      <div class="field"><label>Due per member (each period)</label><input type="number" id="stDue" inputmode="decimal" min="1" placeholder="e.g. 3000"></div>
+      <div class="field"><label>Start date</label><input type="date" id="stStart"></div>
+      <div class="warn" style="display:block;margin-bottom:12px">Period and due cannot be changed later.</div>
+      <button class="btn btn-primary btn-block" id="stBtn" onclick="saveSetup()">Save and start</button>
+    </div>
+  </div>
+</div>
+
 <!-- PROFILE PAGE -->
 <div class="page" id="profilePage">
   <div class="page-top"><button class="page-back" onclick="closeProfile()">←</button><h2>Profile</h2></div>
@@ -679,6 +693,48 @@ function loadData(){
   }catch(e){ console.error('load failed', e); }
   syncMeta();
 }
+// the plan (period + due per member) is fixed for the account
+function planReady(){ return !!(data.meta && data.meta.fixed && data.meta.period && Number(data.meta.dueAmount) > 0); }
+function applyPlan(){
+  const pr = (session && session.profile) || {};
+  if(!data.meta) data.meta = { version:1 };
+  if(pr.period && Number(pr.due) > 0){
+    data.meta.period = pr.period; data.meta.dueAmount = Number(pr.due); data.meta.fixed = true;
+    if(!data.meta.start && pr.start) data.meta.start = pr.start;
+    period = pr.period;
+    try{ localStorage.setItem('kameetiPeriod', period); }catch(e){}
+  }
+}
+function ensurePlan(){
+  if(planReady()){ closeSetup(); return; }
+  if(document.getElementById('setupPage').classList.contains('show')) return;
+  pickPeriod('stPeriodSeg', (data.meta && data.meta.period) || period || 'weekly');
+  document.getElementById('stDue').value = dueAmount() || '';
+  document.getElementById('stStart').value = (data.meta && data.meta.start) || todayISO();
+  document.getElementById('setupPage').classList.add('show');
+}
+function closeSetup(){ document.getElementById('setupPage').classList.remove('show'); }
+async function saveSetup(){
+  const p = pickedPeriod('stPeriodSeg'), due = parseFloat(document.getElementById('stDue').value);
+  const st = document.getElementById('stStart').value || todayISO();
+  if(!(due > 0)){ showToast('Enter the due amount per member'); return; }
+  busy('stBtn', true, true);
+  try{
+    if(session && API_URL){
+      const r = await api({ a:'setupKameeti', period:p, due, start:st });
+      if(!r.ok){ busy('stBtn', false); if(!sessionEnded(r)) showToast(srvMsg(r,'Could not save')); return; }
+      session.profile = Object.assign({}, session.profile, r.profile); writeSession(session);
+    }
+    if(!data.meta) data.meta = { version:1 };
+    data.meta.period = p; data.meta.dueAmount = due; data.meta.fixed = true;
+    if(!rounds().length) data.meta.start = st;
+    period = p; periodOffset = 0;
+    try{ localStorage.setItem('kameetiPeriod', p); }catch(e){}
+    saveData(); closeSetup(); renderAll();
+  }catch(e){ showToast('Network or server error'); }
+  busy('stBtn', false);
+}
+
 function syncMeta(){
   if(!data.meta) data.meta = { version:1 };
   if(!Array.isArray(data.rounds)) data.rounds = [];
@@ -686,6 +742,7 @@ function syncMeta(){
     period = data.meta.period;
     try{ localStorage.setItem('kameetiPeriod', period); }catch(e){}
   }
+  applyPlan();
   if(typeof markPeriod === 'function') markPeriod();
 }
 function saveData(){
@@ -720,6 +777,7 @@ async function syncClock(){
 let period = 'weekly';
 try{ period = localStorage.getItem('kameetiPeriod') || 'weekly'; }catch(e){}
 const PERIOD_TXT = { weekly:'This Week', half:'This 15 Days', monthly:'This Month' };
+const PERIOD_NAME = { weekly:'Weekly', half:'15 Days', monthly:'Monthly' };
 const PERIOD_NOTE = { weekly:'Weekly due', half:'15-day due', monthly:'Monthly due' };
 function isoOf(Y,M,D){ return new Date(Date.UTC(Y,M-1,D)).toISOString().slice(0,10); }
 function addDaysISO(iso,n){ const [y,m,d] = iso.split('-').map(Number); return isoOf(y,m,d+n); }
@@ -762,14 +820,6 @@ function rangeOf(date){
 }
 function periodRange(){ return rangeOf(todayISO()); }
 function inPeriod(date){ const [s,e] = periodRange(); return date>=s && date<=e; }
-function setPeriod(p){
-  period = p; periodOffset = 0;
-  try{ localStorage.setItem('kameetiPeriod', p); }catch(e){}
-  if(!data.meta) data.meta = { version:1 };
-  data.meta.period = p; saveData();
-  markPeriod(); renderAll(); closeSide();
-  showToast('Period: ' + ({weekly:'Weekly',half:'15 Days',monthly:'Monthly'}[p]));
-}
 function markPeriod(){ document.querySelectorAll('#periodSeg button').forEach(b=> b.classList.toggle('on', b.dataset.p===period)); }
 function refreshApp(){
   const go = ()=> location.reload();
@@ -883,10 +933,13 @@ function rounds(){ if(!Array.isArray(data.rounds)) data.rounds = []; return data
 function roundOf(memberId){ return rounds().find(r=> r.winner===memberId); }
 function startDate(){ return (data.meta && data.meta.start) || ''; }
 function fillStart(){
-  const el = document.getElementById('startInput'); if(el) el.value = startDate();
-  const dv = document.getElementById('dueInput'); if(dv) dv.value = dueAmount() || '';
-}
-function inferDue(){
+  const el = document.getElementById('startInput');
+  const locked = rounds().length > 0;
+  if(el){ el.value = startDate(); el.disabled = locked; }
+  const sb = document.getElementById('startSaveBtn'); if(sb) sb.disabled = locked;
+  const pi = document.getElementById('planInfo');
+  if(pi) pi.innerHTML = `${PERIOD_NAME[period]} · ${fmt(dueAmount())} per member<br><span style="color:var(--text-faint);font-size:11px">Fixed. Cannot be changed.${locked ? ' Start date is locked after the first round is opened.' : ''}</span>`;
+}function inferDue(){
   let best = null;
   data.members.forEach(m=> m.transactions.forEach(t=>{ if(t.type==='due' && t.weekly && (!best || (t.createdAt||0) > (best.createdAt||0))) best = t; }));
   return best ? best.amount : 0;
@@ -896,16 +949,10 @@ function dueAmount(){
   const v = data.meta && Number(data.meta.dueAmount);
   return v > 0 ? v : inferDue();
 }
-function saveDue(){
-  const v = parseFloat(document.getElementById('dueInput').value);
-  if(!(v >= 0)){ showToast('Enter a valid amount'); return; }
-  if(!data.meta) data.meta = { version:1 };
-  data.meta.dueAmount = v; saveData(); renderAll(); closeSide();
-  showToast('Saved');
-}
 function saveStart(){
   const v = document.getElementById('startInput').value;
   if(!v){ showToast('Pick a start date'); return; }
+  if(rounds().length){ showToast('Start date is locked after the first round is opened'); return; }
   if(!data.meta) data.meta = { version:1 };
   data.meta.start = v; periodOffset = 0; saveData(); renderAll(); closeSide();
   showToast('Start date saved');
@@ -961,7 +1008,7 @@ function renderRounds(wrap){
   let html = `<div class="section-label"><span>Rounds</span><span>${opened.length} of ${n} opened</span></div>`;
   for(let i=1;i<=n;i++){
     const r = opened.find(x=> x.no===i);
-    const [s,e] = r ? [r.s, r.e] : wins[i-1];
+    const [s,e] = wins[i-1];
     const t = roundTotals(s,e,i-1);
     if(today < s) t.pend = 0;
     const st = today < s ? 'upcoming' : (today > e ? 'past' : 'current');
@@ -1190,17 +1237,19 @@ function openApplyModal(){
   if(!data.members.length){ showToast('Add members first'); return; }
   let last = '';
   try{ last = localStorage.getItem('kameetiLastDue') || ''; }catch(e){}
-  document.getElementById('apAmount').value = dueAmount() > 0 ? dueAmount() : last;
+  const ap = document.getElementById('apAmount');
+  ap.value = dueAmount() > 0 ? dueAmount() : last;
+  ap.readOnly = planReady();
   document.getElementById('apDate').value = todayISO();
   document.getElementById('apNote').value = PERIOD_NOTE[period];
   const done = data.members.some(m=> m.transactions.some(t=> t.weekly && inPeriod(t.date)));
   document.getElementById('apWarn').style.display = done ? 'block' : 'none';
   openOverlay('applyOverlay');
-  setTimeout(()=> document.getElementById('apAmount').focus(), 150);
+  if(!planReady()) setTimeout(()=> document.getElementById('apAmount').focus(), 150);
 }
 
 function applyDues(){
-  const amount = parseFloat(document.getElementById('apAmount').value);
+  const amount = planReady() ? dueAmount() : parseFloat(document.getElementById('apAmount').value);
   if(!amount || amount <= 0){ showToast('Enter a valid amount'); return; }
   const date = document.getElementById('apDate').value || todayISO();
   const note = document.getElementById('apNote').value.trim() || PERIOD_NOTE[period];
@@ -1208,8 +1257,6 @@ function applyDues(){
     m.transactions.push({ id: uid(), type:'due', amount, date, note, weekly:true, time: nowTime(), createdAt: nowMs() });
   });
   try{ localStorage.setItem('kameetiLastDue', String(amount)); }catch(e){}
-  if(!data.meta) data.meta = { version:1 };
-  data.meta.dueAmount = amount;
   saveData();
   closeOverlay('applyOverlay');
   renderAll();
@@ -1387,8 +1434,10 @@ async function doLogin(){
   busy('lBtn', false);
 }
 async function doSignup(){
-  const body = { a:'signup', user:$v('sUser').toLowerCase(), pass:document.getElementById('sPass').value, name:$v('sName'), kameeti:$v('sKam'), phone:$v('sPhone') };
+  const body = { a:'signup', user:$v('sUser').toLowerCase(), pass:document.getElementById('sPass').value, name:$v('sName'), kameeti:$v('sKam'), phone:$v('sPhone'),
+    period: pickedPeriod('sPeriodSeg'), due: parseFloat(document.getElementById('sDue').value), start: document.getElementById('sStart').value || todayISO() };
   if(!body.user || !body.pass || !body.name || !body.kameeti){ authMsg('All fields except phone are required'); return; }
+  if(!(body.due > 0)){ authMsg('Enter the due amount per member'); return; }
   busy('sBtn', true, true); authMsg('');
   try{
     const r = await api(body);
@@ -1396,6 +1445,8 @@ async function doSignup(){
   }catch(e){ authMsg('Network or server error. Try again.'); }
   busy('sBtn', false);
 }
+function pickPeriod(segId, p){ document.querySelectorAll('#'+segId+' button').forEach(b=> b.classList.toggle('on', b.dataset.p===p)); }
+function pickedPeriod(segId){ const b = document.querySelector('#'+segId+' button.on'); return b ? b.dataset.p : 'weekly'; }
 
 function showApp(){
   document.body.classList.remove('noauth');
@@ -1427,7 +1478,7 @@ async function logout(){
 async function enterApp(){
   STORAGE_KEY = 'kameetiData_' + session.user; dirtyKey = 'kameetiDirty_' + session.user;
   data = { members: [], meta:{version:1} };
-  loadData(); showApp(); renderAll();
+  loadData(); showApp(); renderAll(); ensurePlan();
   try{
     const r = await api({ a:'load' });
     if(!r.ok){
@@ -1448,6 +1499,7 @@ async function enterApp(){
       saveData(); renderAll();
     }
   }catch(e){ /* offline: keep showing the data saved on this device */ }
+  ensurePlan();
 }
 
 /* ---------------- CLEAR ALL + PROFILE ---------------- */
@@ -1511,7 +1563,7 @@ async function saveProfile(){
         STORAGE_KEY = 'kameetiData_' + r.user; dirtyKey = 'kameetiDirty_' + r.user;
         try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); localStorage.removeItem(oldKey); localStorage.removeItem(oldDirty); }catch(e){}
       }
-      session.profile = r.profile; writeSession(session); showApp();
+      session.profile = Object.assign({}, session.profile, r.profile); writeSession(session); showApp();
       document.getElementById('pfPw1').value = ''; document.getElementById('pfPwField').style.display = 'none';
       showToast('Profile updated');
     } else if(!sessionEnded(r)) showToast(srvMsg(r,'Could not update profile'));
@@ -1574,7 +1626,7 @@ markPeriod();
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
 syncClock().then(()=>{ if(!document.body.classList.contains('noauth')) renderAll(); });
 if(!API_URL){
-  loadData(); showApp(); renderAll();            // local mode: no login
+  loadData(); showApp(); renderAll(); ensurePlan();   // local mode: no login
 } else {
   session = readSession();
   if(session) enterApp(); else showAuth('login');
@@ -1589,6 +1641,7 @@ function armNav(){
 }
 ['pointerdown','keydown','touchstart'].forEach(ev=> window.addEventListener(ev, armNav, {passive:true}));
 function handleBack(){
+  if(document.getElementById('setupPage').classList.contains('show')) return true;
   const open = [...document.querySelectorAll('.overlay.show')];
   if(open.length){ closeOverlay(open[open.length-1].id); return true; }
   if(document.getElementById('profilePage').classList.contains('show')){ closeProfile(); return true; }
