@@ -886,7 +886,16 @@ function fillStart(){
   const el = document.getElementById('startInput'); if(el) el.value = startDate();
   const dv = document.getElementById('dueInput'); if(dv) dv.value = dueAmount() || '';
 }
-function dueAmount(){ return (data.meta && Number(data.meta.dueAmount)) || 0; }
+function inferDue(){
+  let best = null;
+  data.members.forEach(m=> m.transactions.forEach(t=>{ if(t.type==='due' && t.weekly && (!best || (t.createdAt||0) > (best.createdAt||0))) best = t; }));
+  return best ? best.amount : 0;
+}
+// the fixed due per member per period: the saved value, or the amount last used in "Apply dues"
+function dueAmount(){
+  const v = data.meta && Number(data.meta.dueAmount);
+  return v > 0 ? v : inferDue();
+}
 function saveDue(){
   const v = parseFloat(document.getElementById('dueInput').value);
   if(!(v >= 0)){ showToast('Enter a valid amount'); return; }
@@ -1199,6 +1208,8 @@ function applyDues(){
     m.transactions.push({ id: uid(), type:'due', amount, date, note, weekly:true, time: nowTime(), createdAt: nowMs() });
   });
   try{ localStorage.setItem('kameetiLastDue', String(amount)); }catch(e){}
+  if(!data.meta) data.meta = { version:1 };
+  data.meta.dueAmount = amount;
   saveData();
   closeOverlay('applyOverlay');
   renderAll();
