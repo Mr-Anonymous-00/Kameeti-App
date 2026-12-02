@@ -487,6 +487,8 @@
       <button data-p="monthly" onclick="setPeriod('monthly')">Monthly</button>
     </div>
     <div class="side-note" style="padding:8px 2px 0;">Sets the 3 boxes and the Rounds tab.</div>
+    <div class="side-label" style="margin-top:14px">Due per member (each period)</div>
+    <div class="seg"><input type="number" id="dueInput" inputmode="decimal" min="0" placeholder="e.g. 3000" style="flex:2;min-width:0"><button onclick="saveDue()">Save</button></div>
     <div class="side-label" style="margin-top:14px">Kameeti start date</div>
     <div class="seg"><input type="date" id="startInput" style="flex:2;min-width:0"><button onclick="saveStart()">Save</button></div>
     <div class="side-divider"></div>
@@ -874,7 +876,18 @@ function escapeHtml(s){
 function rounds(){ if(!Array.isArray(data.rounds)) data.rounds = []; return data.rounds; }
 function roundOf(memberId){ return rounds().find(r=> r.winner===memberId); }
 function startDate(){ return (data.meta && data.meta.start) || ''; }
-function fillStart(){ const el = document.getElementById('startInput'); if(el) el.value = startDate(); }
+function fillStart(){
+  const el = document.getElementById('startInput'); if(el) el.value = startDate();
+  const dv = document.getElementById('dueInput'); if(dv) dv.value = dueAmount() || '';
+}
+function dueAmount(){ return (data.meta && Number(data.meta.dueAmount)) || 0; }
+function saveDue(){
+  const v = parseFloat(document.getElementById('dueInput').value);
+  if(!(v >= 0)){ showToast('Enter a valid amount'); return; }
+  if(!data.meta) data.meta = { version:1 };
+  data.meta.dueAmount = v; saveData(); renderAll(); closeSide();
+  showToast('Saved');
+}
 function saveStart(){
   const v = document.getElementById('startInput').value;
   if(!v){ showToast('Pick a start date'); return; }
@@ -895,12 +908,20 @@ function windowsList(n){
   return out;
 }
 function roundTotals(s,e){
-  let col = 0, due = 0;
-  data.members.forEach(m=> m.transactions.forEach(t=>{
-    if(t.date>=s && t.date<=e){ if(t.type==='paid') col += t.amount; else due += t.amount; }
-  }));
-  return { col, due, pend: Math.max(0, due-col) };
+  const D = dueAmount();
+  let exp = 0, col = 0;
+  data.members.forEach(m=>{
+    let paid = 0, due = 0;
+    m.transactions.forEach(t=>{
+      if(t.date>=s && t.date<=e){ if(t.type==='paid') paid += t.amount; else due += t.amount; }
+    });
+    const target = D > 0 ? D : due;
+    exp += target;
+    col += Math.min(paid, target);
+  });
+  return { col, due: exp, exp, pend: Math.max(0, exp - col) };
 }
+function payoutOf(r){ const D = dueAmount(); return D > 0 ? D * data.members.length : (r.pot || 0); }
 function renderRounds(wrap){
   if(!startDate()){
     wrap.innerHTML = `<div class="rcard"><div class="r-top"><b>Select start date</b></div>
@@ -917,7 +938,7 @@ function renderRounds(wrap){
     const st = today < s ? 'upcoming' : (today > e ? 'past' : 'current');
     const win = r ? data.members.find(m=> m.id===r.winner) : null;
     let foot;
-    if(r) foot = `<div class="r-win">★ ${escapeHtml(win ? win.name : 'Member')} opened · ${formatDateShort(r.date)}${r.time ? ' · ' + fmtTime(r.time) : ''}<br>Payout ${fmt(r.pot)}</div>`;
+    if(r) foot = `<div class="r-win">★ ${escapeHtml(win ? win.name : 'Member')} opened · ${formatDateShort(r.date)}${r.time ? ' · ' + fmtTime(r.time) : ''}<br>Payout ${fmt(payoutOf(r))}</div>`;
     else if(st==='upcoming') foot = '<div class="r-wait">Not started yet</div>';
     else foot = `<button class="btn btn-primary" onclick="openRoundModal(${i})">Open kameeti</button>`;
     html += `<div class="rcard ${r ? 'opened' : st}">
@@ -945,7 +966,7 @@ function saveRound(){
   if(!no || !winner) return;
   if(rounds().some(r=> r.no===no || r.winner===winner)){ showToast('Already opened'); return; }
   const [s,e] = windowsList(data.members.length)[no-1];
-  rounds().push({ id: uid(), no, s, e, winner, date: todayISO(), time: nowTime(), pot: roundTotals(s,e).col, createdAt: nowMs() });
+  rounds().push({ id: uid(), no, s, e, winner, date: todayISO(), time: nowTime(), pot: dueAmount() > 0 ? dueAmount() * data.members.length : roundTotals(s,e).col, createdAt: nowMs() });
   saveData(); closeOverlay('roundOverlay'); renderAll();
   showToast('Kameeti opened (' + no + ')');
 }
@@ -1140,7 +1161,7 @@ function openApplyModal(){
   if(!data.members.length){ showToast('Add members first'); return; }
   let last = '';
   try{ last = localStorage.getItem('kameetiLastDue') || ''; }catch(e){}
-  document.getElementById('apAmount').value = last;
+  document.getElementById('apAmount').value = dueAmount() > 0 ? dueAmount() : last;
   document.getElementById('apDate').value = todayISO();
   document.getElementById('apNote').value = PERIOD_NOTE[period];
   const done = data.members.some(m=> m.transactions.some(t=> t.weekly && inPeriod(t.date)));
@@ -1238,7 +1259,7 @@ function toggleTheme(){
 /* ---------------- ACCOUNTS + SYNC (Google Sheets via Apps Script) ---------------- */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwk2FubKezRV0RLvGNuefTXecLaXMzLBurjQ5kBdGt533-MRZXT9w5qPz0lxvbE6uAb/exec';          // Paste your Apps Script Web App URL here (empty = no login, this device only)
 const OWNER_WHATSAPP = '923103778582';   // optional: owner number with country code, no + (e.g. 923001234567)
-let session = null, adminCode = '', dirtyKey = 'kameetiDirty_local', syncTimer = null;
+let lastRaw = '', session = null, adminCode = '', dirtyKey = 'kameetiDirty_local', syncTimer = null;
 
 function readSession(){ try{ return JSON.parse(localStorage.getItem('kameetiSession')||'null'); }catch(e){ return null; } }
 function writeSession(s){ try{ s ? localStorage.setItem('kameetiSession', JSON.stringify(s)) : localStorage.removeItem('kameetiSession'); }catch(e){} }
@@ -1259,14 +1280,32 @@ function scheduleSync(){
   clearTimeout(syncTimer);
   syncTimer = setTimeout(pushNow, 1500);
 }
+async function applyServerData(raw){
+  const p = JSON.parse(raw);
+  if(!p || !Array.isArray(p.members)) return;
+  data = p; lastRaw = raw; syncMeta();
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){}
+  renderAll();
+}
 async function pushNow(){
   if(!API_URL || !session) return;
   try{
-    const r = await api({ a:'save', json: JSON.stringify(data) });
-    if(r.ok) setDirty(false);
+    const js = JSON.stringify(data);
+    const r = await api({ a:'save', json: js });
+    if(r.ok){ setDirty(false); lastRaw = js; }
+    else if(r.conflict){ setDirty(false); applyServerData(r.data); }
     else if(r.auth === false){ logoutLocal(); showAuth('login', r.msg || 'Session ended. Please log in again.'); }
-    else showToast(r.msg || 'Sync failed');
-  }catch(e){ /* offline: dirty rahega, agli dafa sync hoga */ }
+    else if(r.msg) showToast(r.msg);
+  }catch(e){ /* offline: stays unsynced, will retry on the next change */ }
+}
+async function pullFromServer(){
+  if(!API_URL || !session || isDirty()) return;
+  try{
+    const r = await api({ a:'load' });
+    if(!r.ok){ sessionEnded(r); return; }
+    if(!r.data || r.data === lastRaw || isDirty()) return;
+    applyServerData(r.data);
+  }catch(e){}
 }
 
 function showAuth(view, msg){
@@ -1344,8 +1383,7 @@ async function enterApp(){
     }
     if(isDirty()){ pushNow(); return; }
     if(r.data){
-      const p = JSON.parse(r.data);
-      if(p && Array.isArray(p.members)){ data = p; syncMeta(); try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){} renderAll(); }
+      applyServerData(r.data);
     } else {
       if(!data.members.length){
         try{
@@ -1355,7 +1393,7 @@ async function enterApp(){
       }
       saveData(); renderAll();
     }
-  }catch(e){ showToast('Offline. Showing data saved on this device.'); }
+  }catch(e){ /* offline: keep showing the data saved on this device */ }
 }
 
 /* ---------------- CLEAR ALL + PROFILE ---------------- */
@@ -1514,6 +1552,11 @@ window.addEventListener('popstate', ()=>{
   if(!navArmed) return;
   if(handleBack()) history.pushState({kl:1}, '');
   else { navArmed = false; history.back(); }
+});
+
+let lastPull = Date.now();
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible' && Date.now() - lastPull > 8000){ lastPull = Date.now(); pullFromServer(); }
 });
 
 window.addEventListener('pagehide', ()=>{
