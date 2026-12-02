@@ -367,6 +367,18 @@
   .p-title{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--text-faint);margin-bottom:12px;}
   .plan-box{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);font-size:13px;line-height:1.5;margin:0 2px;}
   .a-temp{background:var(--green-dim);border:1px solid var(--green);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;line-height:1.5;}
+
+  .sheet-del{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:var(--red);cursor:pointer;}
+  .sheet-del:active{background:var(--red-dim);}
+  .offline-page{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s;}
+  .offline-page.show{opacity:1;visibility:visible;transition:opacity .25s ease;}
+  .off-card h2{font-size:18px;margin:18px 0 6px;color:var(--text);}
+  .off-card p{margin:0;color:var(--text-dim);font-size:14px;}
+  .off-ico{color:var(--green);animation:offPulse 1.8s ease-in-out infinite;}
+  @keyframes offPulse{0%,100%{opacity:.45;transform:scale(.96);}50%{opacity:1;transform:scale(1);}}
+  .dots i{display:inline-block;width:4px;height:4px;margin-left:3px;border-radius:50%;background:var(--green);animation:dotBlink 1.2s infinite both;}
+  .dots i:nth-child(2){animation-delay:.2s;} .dots i:nth-child(3){animation-delay:.4s;}
+  @keyframes dotBlink{0%,80%,100%{opacity:.2;}40%{opacity:1;}}
 </style>
 </head>
 <body class="noauth">
@@ -515,15 +527,6 @@
         <label>Phone (Optional)</label>
         <input type="tel" id="mPhone" placeholder="e.g. 0300 1234567">
       </div>
-      <div class="field" id="openingDueField">
-        <label>Opening due (optional)</label>
-        <input type="number" id="mOpening" placeholder="0" inputmode="decimal">
-        <div class="helper">Starting Pending Amount For This Member, If Any.</div>
-      </div>
-      <div class="field">
-        <label>Note (optional)</label>
-        <input type="text" id="mNote" placeholder="Any Note About This Member">
-      </div>
       <button class="btn btn-primary btn-block" id="memberSaveBtn" onclick="saveMember()">Save Details</button>
     </div>
   </div>
@@ -569,6 +572,7 @@
     <div class="sheet-head">
       <h2 id="detailName">Member</h2>
       <div style="display:flex;gap:4px;align-items:center;">
+        <span class="sheet-del" onclick="confirmDeleteMember()" title="Delete member"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></span>
         <span class="sheet-close" onclick="closeOverlay('detailOverlay')">✕</span>
       </div>
     </div>
@@ -610,6 +614,15 @@
   </div>
 </div>
 
+<!-- OFFLINE PAGE -->
+<div class="offline-page" id="offlinePage">
+  <div class="off-card">
+    <svg class="off-ico" viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-10-3.8M5 12.6a10 10 0 0 1 3.4-2M19 12.6a10 10 0 0 0-5-2.5M8.5 16.4a5 5 0 0 1 4.2-1.3M12 20h.01M3 3l18 18"/></svg>
+    <h2>No internet connection</h2>
+    <p>Waiting for network<span class="dots"><i></i><i></i><i></i></span></p>
+  </div>
+</div>
+
 <!-- ONE-TIME SETUP PAGE -->
 <div class="page" id="setupPage" style="z-index:80">
   <div class="page-top"><h2>Set up your kameeti</h2></div>
@@ -632,8 +645,7 @@
     <div class="p-card">
       <div class="p-title">Details</div>
       <div class="field"><label>Name</label><input type="text" id="pfName" autocomplete="name"></div>
-      <div class="field"><label>Username</label><input type="text" id="pfUser" autocapitalize="none" autocomplete="username" oninput="pfUserChanged()"></div>
-      <div class="field" id="pfPwField" style="display:none"><label>Current password (needed to change username)</label><input type="password" id="pfPw1" autocomplete="current-password"></div>
+      <div class="field"><label>Username</label><input type="text" id="pfUser" disabled></div>
       <div class="field"><label>Kameeti name</label><input type="text" id="pfKam"></div>
       <div class="field"><label>Phone</label><input type="tel" id="pfPhone" autocomplete="tel"></div>
       <button class="btn btn-primary btn-block" id="pfSaveBtn" onclick="saveProfile()">Save changes</button>
@@ -1132,22 +1144,17 @@ function closeOverlay(id){ document.getElementById(id).classList.remove('show');
 
 function openMemberModal(){
   document.getElementById('memberModalTitle').textContent = 'Add member';
-  ['mName','mPhone','mNote','mOpening'].forEach(id=> document.getElementById(id).value = '');
+  ['mName','mPhone'].forEach(id=> document.getElementById(id).value = '');
   openOverlay('memberOverlay');
   setTimeout(()=> document.getElementById('mName').focus(), 150);
 }
 
 function saveMember(){
-  const name = document.getElementById('mName').value.trim();
+  const name = document.getElementById('mName').value.trim().replace(/\s+/g,' ');
   if(!name){ showToast('Please enter a name'); return; }
+  if(data.members.some(x=> x.name.trim().toLowerCase() === name.toLowerCase())){ showToast('A member with this name already exists'); return; }
   const phone = document.getElementById('mPhone').value.trim();
-  const note = document.getElementById('mNote').value.trim();
-  const opening = parseFloat(document.getElementById('mOpening').value) || 0;
-  const m = { id: uid(), name, phone, note, createdAt: todayISO(), transactions: [] };
-  if(opening > 0){
-    m.transactions.push({ id: uid(), type:'due', amount: opening, date: todayISO(), note:'Opening due', time: nowTime(), createdAt: nowMs() });
-  }
-  data.members.push(m);
+  data.members.push({ id: uid(), name, phone, note:'', createdAt: todayISO(), transactions: [] });
   showToast('Member added');
   saveData();
   closeOverlay('memberOverlay');
@@ -1272,6 +1279,21 @@ function openDetail(memberId){
   openOverlay('detailOverlay');
 }
 
+function confirmDeleteMember(){
+  const m = data.members.find(x=> x.id===currentDetailId);
+  if(!m) return;
+  if(roundOf(m.id)){ showToast('This member already opened a kameeti and cannot be deleted'); return; }
+  document.getElementById('confirmTitle').textContent = 'Delete member?';
+  document.getElementById('confirmMsg').textContent = m.name + ' and all ' + m.transactions.length + ' entries of this member will be deleted. This cannot be undone.';
+  const btn = document.getElementById('confirmActionBtn');
+  btn.textContent = 'Delete member';
+  btn.onclick = ()=>{
+    data.members = data.members.filter(x=> x.id !== m.id);
+    saveData(); closeOverlay('confirmOverlay'); closeOverlay('detailOverlay'); renderAll();
+    showToast('Member deleted');
+  };
+  openOverlay('confirmOverlay');
+}
 function confirmDeleteTx(mid, tid){
   const m = data.members.find(x=> x.id===mid);
   const t = m && m.transactions.find(x=> x.id===tid);
@@ -1365,9 +1387,29 @@ const $v = id => document.getElementById(id).value.trim();
 async function api(body){
   const payload = Object.assign({}, body);
   if(session){ payload.user = session.user; payload.token = session.token; }
-  const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) });
+  let r;
+  try{ r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) }); }
+  catch(e){ recheckNet(); throw e; }
   return r.json();
 }
+/* ---------------- OFFLINE PAGE ---------------- */
+let offlineShown = false, probeTimer = null;
+async function netOk(){
+  try{ await fetch('https://www.gstatic.com/generate_204', { mode:'no-cors', cache:'no-store' }); return true; }catch(e){}
+  if(API_URL){ try{ await fetch(API_URL, { cache:'no-store' }); return true; }catch(e){} }
+  return false;
+}
+async function recheckNet(){ if(!(await netOk())) setOffline(true); }
+function setOffline(on){
+  if(on === offlineShown) return;
+  offlineShown = on;
+  document.getElementById('offlinePage').classList.toggle('show', on);
+  clearInterval(probeTimer);
+  if(on){ probeTimer = setInterval(async()=>{ if(await netOk()) setOffline(false); }, 2500); }
+  else if(session){ pushNow(); pullFromServer(); }
+}
+window.addEventListener('offline', ()=> setOffline(true));
+window.addEventListener('online', async()=>{ if(await netOk()) setOffline(false); });
 
 function scheduleSync(){
   if(!API_URL || !session) return;
@@ -1536,35 +1578,18 @@ function openProfile(){
   document.getElementById('pfUser').value = session ? session.user : '';
   document.getElementById('pfKam').value = pr.kameeti || '';
   document.getElementById('pfPhone').value = pr.phone || '';
-  ['pfPw1','pfOld','pfNew','pfNew2'].forEach(id=> document.getElementById(id).value = '');
-  document.getElementById('pfPwField').style.display = 'none';
+  ['pfOld','pfNew','pfNew2'].forEach(id=> document.getElementById(id).value = '');
   document.getElementById('profilePage').classList.add('show');
 }
 function closeProfile(){ document.getElementById('profilePage').classList.remove('show'); }
-function pfUserChanged(){
-  const v = document.getElementById('pfUser').value.trim().toLowerCase();
-  document.getElementById('pfPwField').style.display = (session && v !== session.user) ? 'block' : 'none';
-}
 async function saveProfile(){
-  const name = $v('pfName'), user = $v('pfUser').toLowerCase(), kam = $v('pfKam'), phone = $v('pfPhone');
-  const pw = document.getElementById('pfPw1').value;
+  const name = $v('pfName'), kam = $v('pfKam'), phone = $v('pfPhone');
   if(!name || !kam){ showToast('Name and kameeti name are required'); return; }
-  if(!/^[a-z0-9_]{3,20}$/.test(user)){ showToast('Username: 3-20 letters, numbers or _'); return; }
-  const changed = user !== session.user;
-  if(changed && !pw){ showToast('Enter your current password'); return; }
   busy('pfSaveBtn', true, true);
   try{
-    if(changed && isDirty()) await pushNow();
-    const r = await api({ a:'updateProfile', name, kameeti:kam, phone, newUser:user, pass:pw });
+    const r = await api({ a:'updateProfile', name, kameeti:kam, phone });
     if(r.ok){
-      if(r.user !== session.user){
-        const oldKey = STORAGE_KEY, oldDirty = dirtyKey;
-        session.user = r.user;
-        STORAGE_KEY = 'kameetiData_' + r.user; dirtyKey = 'kameetiDirty_' + r.user;
-        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); localStorage.removeItem(oldKey); localStorage.removeItem(oldDirty); }catch(e){}
-      }
       session.profile = Object.assign({}, session.profile, r.profile); writeSession(session); showApp();
-      document.getElementById('pfPw1').value = ''; document.getElementById('pfPwField').style.display = 'none';
       showToast('Profile updated');
     } else if(!sessionEnded(r)) showToast(srvMsg(r,'Could not update profile'));
   }catch(e){ showToast('Network or server error'); }
@@ -1661,6 +1686,14 @@ window.addEventListener('popstate', ()=>{
   else { navArmed = false; history.back(); }
 });
 
+// pick up changes made in the Google Sheet while the app is open
+setInterval(()=>{
+  if(document.visibilityState !== 'visible' || offlineShown || document.body.classList.contains('noauth')) return;
+  if(document.querySelector('.overlay.show') || document.querySelector('.page.show')) return;   // never interrupt typing
+  pullFromServer();
+}, 30000);
+if(navigator.onLine === false) setOffline(true);
+if('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
 let lastPull = Date.now();
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'visible' && Date.now() - lastPull > 8000){ lastPull = Date.now(); pullFromServer(); }
