@@ -272,6 +272,7 @@
   .tx-amt{font-size:13px;font-weight:700;flex-shrink:0;}
   .tx-amt.red{color:var(--red);}
   .tx-amt.green{color:var(--green);}
+  .tx-delbtn{flex-shrink:0;font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid var(--red);background:transparent;color:var(--red);cursor:pointer;margin-left:6px;}
   .tx-del{color:var(--text-faint);font-size:14px;cursor:pointer;padding:2px 5px;flex-shrink:0;}
   .tx-empty{text-align:center;color:var(--text-faint);font-size:11.5px;padding:20px 0;}
 
@@ -577,10 +578,6 @@
       <div class="val num" id="detailBalance">0</div>
     </div>
     <div class="detail-meta" id="detailMeta"></div>
-    <div class="detail-actions">
-      <button class="btn btn-outline-green" onclick="openTxModal(currentDetailId,'paid')">＋ Payment</button>
-      <button class="btn btn-outline-red" onclick="openTxModal(currentDetailId,'due')">＋ Due</button>
-    </div>
     <div class="section-label" style="padding:12px 18px 0;">History</div>
     <div class="tx-list" id="txListWrap"></div>
   </div>
@@ -749,18 +746,19 @@ function windowK(k){
   const a = addDaysISO(st, L*k);
   return [a, addDaysISO(a, L-1)];
 }
-function rangeOf(date){
+function kOf(date){
   const st = startDate();
-  if(!st) return calendarRange(date);
-  let k;
+  if(!st) return null;
   if(period==='monthly'){
     const [y1,m1] = st.split('-').map(Number), [y2,m2] = date.split('-').map(Number);
     const md = (y2-y1)*12 + (m2-m1);
-    k = date < monthAnchor(st,md) ? md-1 : md;
-  } else {
-    k = Math.floor(daysBetween(st,date) / (period==='half' ? 15 : 7));
+    return date < monthAnchor(st,md) ? md-1 : md;
   }
-  return windowK(k);
+  return Math.floor(daysBetween(st,date) / (period==='half' ? 15 : 7));
+}
+function rangeOf(date){
+  const k = kOf(date);
+  return k === null ? calendarRange(date) : windowK(k);
 }
 function periodRange(){ return rangeOf(todayISO()); }
 function inPeriod(date){ const [s,e] = periodRange(); return date>=s && date<=e; }
@@ -841,6 +839,7 @@ function shiftPeriod(d){
 }
 function renderStats(){
   const [a,b] = viewRange();
+  const useA = allocOn(), N = data.members.length, D = dueAmount();
   let col = 0, total = 0, pen = 0, out = 0, earliest = '';
   data.members.forEach(m=>{
     let pDue = 0, balEnd = 0;
@@ -855,11 +854,18 @@ function renderStats(){
         if(t.date>=a && t.date<=b) pDue += t.amount;
       }
     });
-    if(balEnd > 0){ out += balEnd; pen += Math.min(balEnd, pDue); }
+    if(!useA && balEnd > 0){ out += balEnd; pen += Math.min(balEnd, pDue); }
   });
+  let k = 0;
+  if(useA){
+    k = kOf(a); const kNow = kOf(todayISO());
+    col = allocFor(k);
+    pen = k >= 0 ? Math.max(0, D*N - col) : 0;
+    out = kNow >= 0 ? data.members.reduce((sum,m)=> sum + Math.max(0, (kNow+1)*D - paidOf(m)), 0) : 0;
+  }
   const name = periodOffset===0 ? PERIOD_TXT[period] : (periodOffset===-1 ? 'Previous' : Math.abs(periodOffset) + ' back');
   document.getElementById('pLabel').textContent = name + ' · ' + formatDateShort(a) + ' – ' + formatDateShort(b);
-  document.getElementById('pPrev').disabled = !earliest || a <= earliest;
+  document.getElementById('pPrev').disabled = useA ? (k <= 0) : (!earliest || a <= earliest);
   document.getElementById('pNext').style.visibility = periodOffset < 0 ? 'visible' : 'hidden';
   document.getElementById('statCollected').textContent = fmt(col);
   document.getElementById('statPending').textContent = fmt(pen);
@@ -907,8 +913,20 @@ function windowsList(n){
   for(let i=0;i<n;i++) out.push(windowK(i));
   return out;
 }
-function roundTotals(s,e){
+function allocOn(){ return dueAmount() > 0 && !!startDate(); }
+function paidOf(m){ return m.transactions.reduce((a,t)=> a + (t.type==='paid' ? t.amount : 0), 0); }
+// money each member has paid fills period 0, then 1, then 2 ... (extra goes to the next period)
+function allocFor(k){
   const D = dueAmount();
+  if(k < 0) return 0;
+  return data.members.reduce((sum,m)=> sum + Math.min(D, Math.max(0, paidOf(m) - k*D)), 0);
+}
+function roundTotals(s,e,k){
+  const D = dueAmount();
+  if(allocOn() && k !== undefined){
+    const exp = D * data.members.length, col = allocFor(k);
+    return { col, due: exp, exp, pend: Math.max(0, exp - col) };
+  }
   let exp = 0, col = 0;
   data.members.forEach(m=>{
     let paid = 0, due = 0;
@@ -922,6 +940,7 @@ function roundTotals(s,e){
   return { col, due: exp, exp, pend: Math.max(0, exp - col) };
 }
 function payoutOf(r){ const D = dueAmount(); return D > 0 ? D * data.members.length : (r.pot || 0); }
+function payoutOf(r){ const D = dueAmount(); return D > 0 ? D * data.members.length : (r.pot || 0); }
 function renderRounds(wrap){
   if(!startDate()){
     wrap.innerHTML = `<div class="rcard"><div class="r-top"><b>Select start date</b></div>
@@ -934,7 +953,8 @@ function renderRounds(wrap){
   for(let i=1;i<=n;i++){
     const r = opened.find(x=> x.no===i);
     const [s,e] = r ? [r.s, r.e] : wins[i-1];
-    const t = roundTotals(s,e);
+    const t = roundTotals(s,e,i-1);
+    if(today < s) t.pend = 0;
     const st = today < s ? 'upcoming' : (today > e ? 'past' : 'current');
     const win = r ? data.members.find(m=> m.id===r.winner) : null;
     let foot;
@@ -953,7 +973,7 @@ function openRoundModal(no){
   const eligible = data.members.filter(m=> !roundOf(m.id));
   if(!eligible.length){ showToast('Every member has already opened'); return; }
   const [s,e] = windowsList(data.members.length)[no-1];
-  const t = roundTotals(s,e);
+  const t = roundTotals(s,e,no-1);
   document.getElementById('rdNo').value = no;
   document.getElementById('rdTitle').textContent = 'Open kameeti · ' + no;
   document.getElementById('rdInfo').textContent = formatDateShort(s) + ' – ' + formatDateShort(e) + ' · Collected ' + fmt(t.col);
@@ -966,7 +986,7 @@ function saveRound(){
   if(!no || !winner) return;
   if(rounds().some(r=> r.no===no || r.winner===winner)){ showToast('Already opened'); return; }
   const [s,e] = windowsList(data.members.length)[no-1];
-  rounds().push({ id: uid(), no, s, e, winner, date: todayISO(), time: nowTime(), pot: dueAmount() > 0 ? dueAmount() * data.members.length : roundTotals(s,e).col, createdAt: nowMs() });
+  rounds().push({ id: uid(), no, s, e, winner, date: todayISO(), time: nowTime(), pot: dueAmount() > 0 ? dueAmount() * data.members.length : roundTotals(s,e,no-1).col, createdAt: nowMs() });
   saveData(); closeOverlay('roundOverlay'); renderAll();
   showToast('Kameeti opened (' + no + ')');
 }
@@ -1194,6 +1214,22 @@ function openDetail(memberId){
   openOverlay('detailOverlay');
 }
 
+function confirmDeleteTx(mid, tid){
+  const m = data.members.find(x=> x.id===mid);
+  const t = m && m.transactions.find(x=> x.id===tid);
+  if(!t) return;
+  document.getElementById('confirmTitle').textContent = 'Delete this entry?';
+  document.getElementById('confirmMsg').textContent = (t.type==='due' ? 'Due ' : 'Payment ') + fmt(t.amount) + ' · ' + formatDateShort(t.date) + (t.time ? ' · ' + fmtTime(t.time) : '') + '. Only this entry is deleted. All other entries stay.';
+  const btn = document.getElementById('confirmActionBtn');
+  btn.textContent = 'Delete';
+  btn.onclick = ()=>{
+    m.transactions = m.transactions.filter(x=> x.id !== tid);
+    saveData(); closeOverlay('confirmOverlay'); renderAll(); renderDetail(mid);
+    showToast('Entry deleted');
+  };
+  openOverlay('confirmOverlay');
+}
+
 function renderDetail(memberId){
   const m = data.members.find(x=>x.id===memberId);
   if(!m) return;
@@ -1228,6 +1264,7 @@ function renderDetail(memberId){
           <div class="tx-note">${escapeHtml(t.note || (isDue ? 'Due added' : 'Payment received'))}</div>
         </div>
         <div class="tx-amt ${isDue?'red':'green'} num">${isDue?'−':'+'}${fmt(t.amount)}</div>
+        <button class="tx-delbtn" onclick="confirmDeleteTx('${m.id}','${t.id}')">Delete</button>
       </div>`;
   }).join('');
 }
@@ -1365,9 +1402,15 @@ function logoutLocal(){
 }
 async function logout(){
   closeSide();
-  await pushNow();
+  const s0 = session, snap = JSON.stringify(data), dirty = isDirty();
   logoutLocal();
-  showAuth('login');
+  showAuth('login');                      // instant: no waiting for the server
+  if(!s0 || !API_URL) return;
+  const post = body => fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body) });
+  const base = { user:s0.user, token:s0.token };
+  (dirty ? post(Object.assign({ a:'save', json:snap }, base)) : Promise.resolve())
+    .then(()=> post(Object.assign({ a:'logout' }, base)))
+    .catch(()=>{});                       // finishes quietly in the background
 }
 
 async function enterApp(){
