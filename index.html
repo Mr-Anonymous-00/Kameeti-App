@@ -398,8 +398,8 @@
       <div class="field"><label>Username (a-z, 0-9, _)</label><input type="text" id="sUser" autocapitalize="none" autocomplete="username"></div>
       <div class="field"><label>Password (min 6)</label><input type="password" id="sPass" autocomplete="new-password"></div>
       <div class="field"><label>Your name</label><input type="text" id="sName"></div>
-      <div class="field"><label>Kameeti name</label><input type="text" id="sKam" placeholder="e.g. Ali Group Kameeti"></div>
-      <div class="field"><label>Phone</label><input type="tel" id="sPhone" placeholder="0300 1234567"></div>
+      <div class="field"><label>Kameeti name</label><input type="text" id="sKam"></div>
+      <div class="field"><label>Phone</label><input type="tel" id="sPhone"></div>
       <div class="field"><label>Period</label>
         <div class="seg" id="sPeriodSeg" style="padding:0"><button type="button" data-p="weekly" class="on" onclick="pickPeriod('sPeriodSeg','weekly')">Weekly</button><button type="button" data-p="half" onclick="pickPeriod('sPeriodSeg','half')">15 Days</button><button type="button" data-p="monthly" onclick="pickPeriod('sPeriodSeg','monthly')">Monthly</button></div></div>
       <div class="field"><label>Due per member (each period)</label><input type="number" id="sDue" inputmode="decimal" min="1" placeholder="e.g. 3000"></div>
@@ -452,17 +452,14 @@
       <div class="stat-cell">
         <div class="stat-label">Collected</div>
         <div class="stat-value num stat-green" id="statCollected">0</div>
-        <div class="stat-sub">In this period</div>
       </div>
       <div class="stat-cell">
         <div class="stat-label">Pending</div>
         <div class="stat-value num stat-red" id="statPending">0</div>
-        <div class="stat-sub" id="statPendingSub">Total due 0</div>
       </div>
       <div class="stat-cell">
         <div class="stat-label">Total</div>
         <div class="stat-value num" id="statTotal">0</div>
-        <div class="stat-sub">All time</div>
       </div>
     </div>
   </div>
